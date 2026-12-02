@@ -51,7 +51,7 @@ const pdfTools: CategoryToolItem[] = [
     badge: "High DPI",
     features: [
       "High-density rasterization",
-      "Selective page rendering",
+      "PNG or high-DPI JPG export",
       "Download individual images or batch ZIP",
     ],
   },
@@ -81,8 +81,8 @@ const pdfTools: CategoryToolItem[] = [
 
 const pdfFaqs: CategoryFaqItem[] = [
   {
-    question: "Is there a file size or page limit when merging or splitting PDFs on Utilify?",
-    answer: "No. Unlike legacy converter sites that cap free usage at 2 files or charge monthly subscriptions for large documents, Utilify provides unlimited batch processing 100% free of charge.",
+    question: "Is there a daily file limit or paywall when merging or splitting PDFs on Utilify?",
+    answer: "No. Unlike legacy converter sites that cap free usage at 2 tasks a day or lock features behind monthly subscriptions, Utilify supports uploads up to 50MB per request with zero paywalls or accounts.",
   },
   {
     question: "Are my confidential PDF documents stored on your servers?",

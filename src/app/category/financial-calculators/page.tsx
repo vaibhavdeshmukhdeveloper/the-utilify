@@ -68,7 +68,7 @@ const calcTools: CategoryToolItem[] = [
   },
   {
     title: "Date Calculator",
-    description: "Calculate the exact duration between two calendar dates or add/subtract business days, months, and years from any target date.",
+    description: "Calculate the exact duration between two calendar dates, count business days vs weekends, or add/subtract days, months, and years from any base date.",
     href: "/date-calculator",
     badge: "Productivity",
     features: [
@@ -79,7 +79,7 @@ const calcTools: CategoryToolItem[] = [
   },
   {
     title: "Unit Converter",
-    description: "Convert values across length, weight, temperature, area, volume, speed, and digital storage with high precision.",
+    description: "Convert values across length, weight, temperature, area, and volume with high precision.",
     href: "/unit-converter",
     badge: "Math",
     features: [

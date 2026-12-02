@@ -39,7 +39,7 @@ The Utilify provides high-performance web utilities for developers, designers, s
 ---
 
 ## 3. Developer & Text Utilities
-- [JSON Formatter](https://www.theutilify.com/json-formatter): Validate syntax, pretty-print, minfy, and inspect complex JSON payloads with line numbers.
+- [JSON Formatter](https://www.theutilify.com/json-formatter): Validate syntax, pretty-print, minify, and inspect complex JSON payloads with line numbers.
 - [Password Generator](https://www.theutilify.com/password-generator): Generate strong, cryptographically secure random passwords client-side.
 - [QR Code Generator](https://www.theutilify.com/qr-generator): Create customizable, high-resolution QR codes for URLs, WiFi, and plain text.
 - [Base64 Encoder/Decoder](https://www.theutilify.com/base64): Encode and decode strings and files in Base64 format locally.
@@ -59,7 +59,7 @@ The Utilify provides high-performance web utilities for developers, designers, s
 - [Age Calculator](https://www.theutilify.com/age-calculator): Calculate exact chronological age down to days, hours, and next birthday countdown.
 - [Date Calculator](https://www.theutilify.com/date-calculator): Add or subtract business days and calculate duration between dates.
 - [Business Days Calculator](https://www.theutilify.com/business-days-calculator): Dedicated business days and workday interval calculator excluding weekends.
-- [Unit Converter](https://www.theutilify.com/unit-converter): Multi-category unit conversion for length, weight, temperature, area, and digital storage.
+- [Unit Converter](https://www.theutilify.com/unit-converter): Multi-category unit conversion for length, weight, temperature, area, and volume.
 
 ---
 

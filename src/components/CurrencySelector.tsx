@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { POPULAR_CURRENCIES, getCurrencyInfo, detectClientCurrency } from "@/lib/currency";
+import { getLanguageFromPathname } from "@/lib/i18n/translations";
 import { Search, ChevronDown, Check, Globe, Sparkles } from "lucide-react";
 
 interface CurrencySelectorProps {
@@ -19,8 +21,29 @@ export function CurrencySelector({
 }: CurrencySelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const pathname = usePathname();
+  const currentLang = getLanguageFromPathname(pathname);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const labels = {
+    changeCurrency: currentLang === "es" ? "Cambiar moneda" : currentLang === "pt" ? "Alterar moeda" : "Change currency",
+    selectCurrency: currentLang === "es" ? "Seleccionar Moneda" : currentLang === "pt" ? "Selecionar Moeda" : "Select Currency",
+    detectedRegion: (code: string) =>
+      currentLang === "es"
+        ? `Detectado para tu región: ${code}`
+        : currentLang === "pt"
+        ? `Detectado para sua região: ${code}`
+        : `Detected for your region: ${code}`,
+    searchPlaceholder: currentLang === "es" ? "Buscar por código o país..." : currentLang === "pt" ? "Buscar por código ou país..." : "Search by code or country...",
+    noResults: (q: string) =>
+      currentLang === "es"
+        ? `No se encontraron monedas para "${q}"`
+        : currentLang === "pt"
+        ? `Nenhuma moeda encontrada para "${q}"`
+        : `No currencies found matching "${q}"`,
+    localTag: currentLang === "es" ? "Local" : currentLang === "pt" ? "Local" : "Local",
+  };
 
   const activeInfo = getCurrencyInfo(value);
   const detectedCode = typeof window !== "undefined" ? detectClientCurrency() : "USD";
@@ -63,7 +86,7 @@ export function CurrencySelector({
             ? "px-2.5 py-1 text-xs h-8 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border-zinc-200 dark:border-zinc-700 text-foreground"
             : "px-3 py-1.5 text-xs sm:text-sm h-9 sm:h-10 bg-card hover:bg-zinc-100 dark:hover:bg-zinc-800 border-border text-foreground"
         }`}
-        title="Change currency"
+        title={labels.changeCurrency}
       >
         <span className="text-base leading-none">{activeInfo.flag}</span>
         <span className="font-extrabold tracking-tight">{activeInfo.code}</span>
@@ -78,7 +101,7 @@ export function CurrencySelector({
           <div className="p-3 border-b border-zinc-100 dark:border-zinc-800 space-y-2.5 bg-zinc-50/50 dark:bg-zinc-900/50">
             <div className="flex items-center justify-between text-xs font-bold text-muted-foreground px-1">
               <span className="flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-primary" /> Select Currency
+                <Globe className="h-3.5 w-3.5 text-primary" /> {labels.selectCurrency}
               </span>
               {detectedCode !== value && (
                 <button
@@ -88,7 +111,7 @@ export function CurrencySelector({
                     setIsOpen(false);
                   }}
                   className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                  title={`Detected for your region: ${detectedCode}`}
+                  title={labels.detectedRegion(detectedCode)}
                 >
                   <Sparkles className="h-3 w-3" /> Auto ({detectedCode})
                 </button>
@@ -103,7 +126,7 @@ export function CurrencySelector({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by code or country..."
+                placeholder={labels.searchPlaceholder}
                 className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:outline-hidden focus:border-primary text-foreground placeholder:text-muted-foreground"
               />
             </div>
@@ -140,7 +163,7 @@ export function CurrencySelector({
           <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
             {filteredCurrencies.length === 0 ? (
               <div className="p-4 text-center text-xs text-muted-foreground">
-                No currencies found matching &ldquo;{search}&rdquo;
+                {labels.noResults(search)}
               </div>
             ) : (
               filteredCurrencies.map((c) => {
@@ -170,7 +193,7 @@ export function CurrencySelector({
                     <div className="flex items-center gap-2 shrink-0 ml-2">
                       {isDetected && !isSelected && (
                         <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-zinc-100 dark:bg-zinc-800 text-muted-foreground font-semibold">
-                          Local
+                          {labels.localTag}
                         </span>
                       )}
                       <span className="font-mono font-bold text-zinc-500 w-7 text-right">{c.symbol}</span>

@@ -7,6 +7,9 @@ import { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Contact Us - Utilify",
   description: "Get in touch with the Utilify team. Submit bug reports, feature requests, or business inquiries.",
+  alternates: {
+    canonical: "/contact",
+  },
 };
 
 export default function ContactPage() {

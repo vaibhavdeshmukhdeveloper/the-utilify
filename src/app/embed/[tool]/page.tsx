@@ -21,7 +21,7 @@ const FireCalculatorClient = dynamic(() => import("@/app/fire-calculator/FireCal
 const PxToRemClient = dynamic(() => import("@/app/px-to-rem/PxToRemClient"));
 const ImageCompressorClient = dynamic(() => import("@/app/image-compressor/ImageCompressorClient"));
 
-const EMBEDDABLE_TOOLS: Record<string, { title: string; component: React.ComponentType<any> }> = {
+const EMBEDDABLE_TOOLS: Record<string, { title: string; component: React.ComponentType<any>; props?: Record<string, any> }> = {
   "sip-calculator": { title: "SIP Calculator", component: SipCalculatorClient },
   "investment-calculator": { title: "Investment Calculator", component: InvestmentCalculatorClient },
   "fire-calculator": { title: "FIRE Calculator", component: FireCalculatorClient },
@@ -38,11 +38,44 @@ const EMBEDDABLE_TOOLS: Record<string, { title: string; component: React.Compone
   "color-palette": { title: "Color Palette Generator", component: ColorPaletteClient },
   "lorem-ipsum": { title: "Lorem Ipsum Generator", component: LoremIpsumClient },
   "date-calculator": { title: "Date Calculator", component: DateCalculatorClient },
+  "business-days-calculator": {
+    title: "Business Days Calculator",
+    component: DateCalculatorClient,
+    props: {
+      initialTab: "diff",
+      customTitle: "Business Days Calculator",
+      customDescription: "Calculate exact business days, working days, and project turnaround milestones between any two dates.",
+    },
+  },
   "age-calculator": { title: "Age Calculator", component: AgeCalculatorClient },
   "image-compressor": { title: "Image Compressor", component: ImageCompressorClient },
-  "compress-png": { title: "Compress PNG", component: ImageCompressorClient },
-  "compress-jpeg": { title: "Compress JPEG", component: ImageCompressorClient },
-  "compress-webp": { title: "Compress WebP", component: ImageCompressorClient },
+  "compress-png": {
+    title: "Compress PNG",
+    component: ImageCompressorClient,
+    props: {
+      initialFormat: "png",
+      customTitle: "Compress PNG Online",
+      customDescription: "Lossless and lossy PNG image compression preserving 32-bit RGBA alpha transparency.",
+    },
+  },
+  "compress-jpeg": {
+    title: "Compress JPEG",
+    component: ImageCompressorClient,
+    props: {
+      initialFormat: "jpeg",
+      customTitle: "Compress JPEG Online",
+      customDescription: "Reduce JPG/JPEG file sizes locally in your browser without visible quality loss.",
+    },
+  },
+  "compress-webp": {
+    title: "Compress WebP",
+    component: ImageCompressorClient,
+    props: {
+      initialFormat: "webp",
+      customTitle: "Compress WebP Online",
+      customDescription: "Optimize modern WebP images client-side for faster Core Web Vitals.",
+    },
+  },
 };
 
 export function generateStaticParams() {
@@ -89,5 +122,5 @@ export default async function EmbedPage({
   }
 
   const Component = toolInfo.component;
-  return <Component />;
+  return <Component {...(toolInfo.props || {})} />;
 }

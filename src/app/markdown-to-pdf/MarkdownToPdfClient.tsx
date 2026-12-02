@@ -24,6 +24,39 @@ import { cn } from "@/lib/utils";
 
 let markedInstance: any = null;
 
+function sanitizeHtmlClient(html: string): string {
+  if (typeof window === "undefined" || !html) return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const blockedTags = "script,iframe,object,embed,portal,frame,frameset,form,input,button,textarea,select,option,base,meta,link,style,noscript,template";
+  doc.body.querySelectorAll(blockedTags).forEach((el) => el.remove());
+
+  doc.body.querySelectorAll("*").forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on") || name === "srcdoc" || name === "formaction") {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (name === "href" || name === "src" || name === "xlink:href" || name === "action" || name === "poster") {
+        const cleaned = attr.value.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+        const isSafeDataImage = name === "src" && /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(cleaned);
+        if (
+          cleaned.startsWith("javascript:") ||
+          cleaned.startsWith("vbscript:") ||
+          (cleaned.startsWith("data:") && !isSafeDataImage)
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+    if (el.tagName.toLowerCase() === "a" && el.getAttribute("target") === "_blank") {
+      el.setAttribute("rel", "noopener noreferrer");
+    }
+  });
+
+  return doc.body.innerHTML;
+}
+
 async function getMarkedParser() {
   if (!markedInstance) {
     const [{ Marked }, { default: markedKatex }] = await Promise.all([
@@ -90,6 +123,27 @@ export default function MarkdownToPdfClient() {
 
   const actionAreaRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const lastBlobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (result?.url && result.url.startsWith("blob:")) {
+      if (lastBlobUrlRef.current && lastBlobUrlRef.current !== result.url) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+      }
+      lastBlobUrlRef.current = result.url;
+    } else if (!result && lastBlobUrlRef.current) {
+      URL.revokeObjectURL(lastBlobUrlRef.current);
+      lastBlobUrlRef.current = null;
+    }
+  }, [result]);
+
+  useEffect(() => {
+    return () => {
+      if (lastBlobUrlRef.current && lastBlobUrlRef.current.startsWith("blob:")) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (result && actionAreaRef.current) {
@@ -110,8 +164,9 @@ export default function MarkdownToPdfClient() {
       try {
         const parser = await getMarkedParser();
         const rawHtml = await parser.parse(markdown);
+        const safeHtml = sanitizeHtmlClient(rawHtml);
         if (!isCancelled) {
-          setHtmlContent(rawHtml);
+          setHtmlContent(safeHtml);
         }
       } catch (err) {
         console.error("Marked parsing error:", err);

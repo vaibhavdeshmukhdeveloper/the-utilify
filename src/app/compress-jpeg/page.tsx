@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free JPEG Compressor - Fast & Lossless | Utilify",
+    title: "Free JPEG Compressor - Fast Photo Optimizer | Utilify",
     description: "Reduce JPG photo file sizes by up to 85% with zero server uploads.",
   },
 };
@@ -65,7 +65,7 @@ export default function CompressJpegPage() {
     },
     {
       question: "Can I batch compress multiple JPEG files?",
-      answer: "Yes! Drag and drop up to 20 JPEG images at once. Our client-side multi-threading compresses all files simultaneously in RAM."
+      answer: "Yes! Drag and drop up to 20 JPEG images at once. Our browser-based Canvas pipeline compresses your images locally without uploading files to external servers."
     }
   ];
 

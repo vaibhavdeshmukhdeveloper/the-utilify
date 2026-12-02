@@ -14,7 +14,26 @@ function parseLocalDate(dateStr: string): Date | null {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
   const [y, m, d] = dateStr.split("-").map(Number);
   const date = new Date(y, m - 1, d);
-  return isNaN(date.getTime()) ? null : date;
+  date.setFullYear(y);
+  if (
+    isNaN(date.getTime()) ||
+    date.getFullYear() !== y ||
+    date.getMonth() !== m - 1 ||
+    date.getDate() !== d
+  ) {
+    return null;
+  }
+  return date;
+}
+
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+function getBirthdayInYear(dob: Date, year: number): Date {
+  const isLeapDayDob = dob.getMonth() === 1 && dob.getDate() === 29;
+  const targetDay = isLeapDayDob && !isLeapYear(year) ? 28 : dob.getDate();
+  const d = new Date(year, dob.getMonth(), targetDay);
+  d.setFullYear(year);
+  return d;
 }
 
 function formatLocalDate(d: Date = new Date()): string {
@@ -70,6 +89,7 @@ export default function AgeCalculatorClient({
     totalHours: number;
     totalMinutes: number;
     totalSeconds: number;
+    isBirthdayToday?: boolean;
     isLeapDayBaby?: boolean;
     dayOfWeekBorn?: string;
   } | null>(null);
@@ -98,7 +118,13 @@ export default function AgeCalculatorClient({
     const endDate = parseLocalDate(targetDate);
 
     if (!dobDate || !endDate) {
-      setValidationError("Please select valid dates for both Date of Birth and Calculation Date.");
+      setValidationError(
+        lang === "es"
+          ? "Por favor selecciona fechas válidas para Fecha de Nacimiento y Fecha de Cálculo."
+          : lang === "pt"
+          ? "Por favor, selecione datas válidas para Data de Nascimento e Data de Cálculo."
+          : "Please select valid dates for both Date of Birth and Calculation Date."
+      );
       setResult(null);
       return;
     }
@@ -109,7 +135,13 @@ export default function AgeCalculatorClient({
     const comparisonDate = isToday ? now : endDate;
 
     if (dobDate > comparisonDate) {
-      setValidationError("Date of birth cannot be in the future of the target date. Please select a birth date on or before the calculation date.");
+      setValidationError(
+        lang === "es"
+          ? "La fecha de nacimiento no puede ser posterior a la fecha objetivo."
+          : lang === "pt"
+          ? "A data de nascimento não pode ser posterior à data alvo."
+          : "Date of birth cannot be in the future of the target date. Please select a birth date on or before the calculation date."
+      );
       setResult(null);
       return;
     }
@@ -122,12 +154,11 @@ export default function AgeCalculatorClient({
     }
 
     let months = 0;
-    const yearAnchor = addCalendarMonths(dobDate, years * 12);
-    while (addCalendarMonths(yearAnchor, months + 1) <= comparisonDate) {
+    while (addCalendarMonths(dobDate, years * 12 + months + 1) <= comparisonDate) {
       months++;
     }
 
-    const monthAnchor = addCalendarMonths(yearAnchor, months);
+    const monthAnchor = addCalendarMonths(dobDate, years * 12 + months);
     const utcAnchor = Date.UTC(monthAnchor.getFullYear(), monthAnchor.getMonth(), monthAnchor.getDate());
     const utcCompDay = Date.UTC(comparisonDate.getFullYear(), comparisonDate.getMonth(), comparisonDate.getDate());
     const days = Math.max(0, Math.round((utcCompDay - utcAnchor) / (24 * 60 * 60 * 1000)));
@@ -148,20 +179,14 @@ export default function AgeCalculatorClient({
     const totalSeconds = totalDays * 86400 + intraDaySec;
     const totalWeeks = parseFloat((totalDays / 7).toFixed(1));
     
-    // Total months estimation
-    let totalMonths = (comparisonDate.getFullYear() - dobDate.getFullYear()) * 12 + (comparisonDate.getMonth() - dobDate.getMonth());
-    if (comparisonDate.getDate() < dobDate.getDate()) {
-      totalMonths -= 1;
-    }
+    const totalMonths = years * 12 + months;
 
-    // Check if user was born on leap day (Feb 29)
     const isLeapDayDob = dobDate.getMonth() === 1 && dobDate.getDate() === 29;
-    const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-
-    // Check if birthday is today
-    const isBirthdayToday = isLeapDayDob && !isLeapYear(comparisonDate.getFullYear())
-      ? comparisonDate.getMonth() === 2 && comparisonDate.getDate() === 1 // March 1st in non-leap year
-      : comparisonDate.getMonth() === dobDate.getMonth() && comparisonDate.getDate() === dobDate.getDate();
+    const compYearBday = getBirthdayInYear(dobDate, comparisonDate.getFullYear());
+    const isBirthdayToday =
+      comparisonDate.getFullYear() === compYearBday.getFullYear() &&
+      comparisonDate.getMonth() === compYearBday.getMonth() &&
+      comparisonDate.getDate() === compYearBday.getDate();
 
     let bdayMonths = 0;
     let bdayDays = 0;
@@ -170,32 +195,32 @@ export default function AgeCalculatorClient({
     let bdaySec = 0;
 
     if (!isBirthdayToday) {
-      // Next Birthday calculation
       let nextBdayYear = comparisonDate.getFullYear();
-      let nextBdayMonth = dobDate.getMonth();
-      let nextBdayDate = dobDate.getDate();
-      if (isLeapDayDob && !isLeapYear(nextBdayYear)) {
-        nextBdayMonth = 2; // March
-        nextBdayDate = 1;
-      }
-      let nextBday = new Date(nextBdayYear, nextBdayMonth, nextBdayDate);
-      if (nextBday.getTime() <= comparisonDate.getTime()) {
+      let nextBday = getBirthdayInYear(dobDate, nextBdayYear);
+      const compMidnight = new Date(comparisonDate.getFullYear(), comparisonDate.getMonth(), comparisonDate.getDate());
+      if (nextBday.getTime() <= compMidnight.getTime()) {
         nextBdayYear += 1;
-        if (isLeapDayDob && !isLeapYear(nextBdayYear)) {
-          nextBday = new Date(nextBdayYear, 2, 1);
-        } else {
-          nextBday = new Date(nextBdayYear, dobDate.getMonth(), dobDate.getDate());
-        }
+        nextBday = getBirthdayInYear(dobDate, nextBdayYear);
       }
-      const bdayDiffMs = nextBday.getTime() - comparisonDate.getTime();
-      const bdayTotalSec = Math.max(0, Math.floor(bdayDiffMs / 1000));
 
-      bdaySec = bdayTotalSec % 60;
-      bdayMin = Math.floor(bdayTotalSec / 60) % 60;
-      bdayHrs = Math.floor(bdayTotalSec / 3600) % 24;
+      const elapsedTodaySec = isToday
+        ? comparisonDate.getHours() * 3600 + comparisonDate.getMinutes() * 60 + comparisonDate.getSeconds()
+        : 0;
 
-      // Months and days for next birthday via calendar stepping
-      const compDateStart = new Date(comparisonDate.getFullYear(), comparisonDate.getMonth(), comparisonDate.getDate());
+      let compDateStart: Date;
+      if (isToday && elapsedTodaySec > 0) {
+        const remainingTodaySec = 86400 - elapsedTodaySec;
+        bdayHrs = Math.floor(remainingTodaySec / 3600);
+        bdayMin = Math.floor((remainingTodaySec % 3600) / 60);
+        bdaySec = remainingTodaySec % 60;
+        compDateStart = new Date(comparisonDate.getFullYear(), comparisonDate.getMonth(), comparisonDate.getDate() + 1);
+      } else {
+        bdayHrs = 0;
+        bdayMin = 0;
+        bdaySec = 0;
+        compDateStart = compMidnight;
+      }
+
       bdayMonths = 0;
       while (addCalendarMonths(compDateStart, bdayMonths + 1) <= nextBday) {
         bdayMonths++;
@@ -226,16 +251,23 @@ export default function AgeCalculatorClient({
       totalHours,
       totalMinutes,
       totalSeconds,
+      isBirthdayToday,
       isLeapDayBaby: isLeapDayDob,
       dayOfWeekBorn,
     });
-  }, [dob, targetDate]);
+  }, [dob, targetDate, lang]);
 
   const handleReset = () => {
     setDob("1995-01-01");
     setTargetDate(formatLocalDate(new Date()));
     setValidationError(null);
-    toast.info("Reset to default birth date (Jan 1, 1995)");
+    toast.info(
+      lang === "es"
+        ? "Restablecido a la fecha predeterminada (1 ene 1995)"
+        : lang === "pt"
+        ? "Redefinido para a data padrão (1 jan 1995)"
+        : "Reset to default birth date (Jan 1, 1995)"
+    );
   };
 
   const setDobForAge = (targetYears: number) => {
@@ -252,7 +284,7 @@ export default function AgeCalculatorClient({
 
   const setTargetYearOffset = (offsetYears: number) => {
     const base = parseLocalDate(targetDate) || new Date();
-    const target = new Date(base.getFullYear() + offsetYears, base.getMonth(), base.getDate());
+    const target = addCalendarMonths(base, offsetYears * 12);
     setTargetDate(formatLocalDate(target));
   };
 
@@ -279,7 +311,9 @@ export default function AgeCalculatorClient({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     calculateAge();
-    toast.success("Age calculated successfully");
+    toast.success(
+      lang === "es" ? "Edad calculada correctamente" : lang === "pt" ? "Idade calculada com sucesso" : "Age calculated successfully"
+    );
   };
 
   const howToUse = [
@@ -354,14 +388,16 @@ export default function AgeCalculatorClient({
                   onChange={(e) => setDob(e.target.value)}
                 />
                 <div className="flex flex-wrap gap-1 pt-1 items-center">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase mr-1">Milestones:</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase mr-1">
+                    {lang === "es" ? "Edades:" : lang === "pt" ? "Idades:" : "Milestones:"}
+                  </span>
                   {[
-                    { label: "18Y", years: 18 },
-                    { label: "25Y", years: 25 },
-                    { label: "30Y", years: 30 },
-                    { label: "40Y", years: 40 },
-                    { label: "50Y", years: 50 },
-                    { label: "65Y", years: 65 },
+                    { label: lang === "es" || lang === "pt" ? "18A" : "18Y", years: 18 },
+                    { label: lang === "es" || lang === "pt" ? "25A" : "25Y", years: 25 },
+                    { label: lang === "es" || lang === "pt" ? "30A" : "30Y", years: 30 },
+                    { label: lang === "es" || lang === "pt" ? "40A" : "40Y", years: 40 },
+                    { label: lang === "es" || lang === "pt" ? "50A" : "50Y", years: 50 },
+                    { label: lang === "es" || lang === "pt" ? "65A" : "65Y", years: 65 },
                   ].map((m) => (
                     <button
                       key={m.label}
@@ -395,41 +431,43 @@ export default function AgeCalculatorClient({
                   onChange={(e) => setTargetDate(e.target.value)}
                 />
                 <div className="flex flex-wrap gap-1 pt-1 items-center">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase mr-1">Target:</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase mr-1">
+                    {lang === "es" ? "Objetivo:" : lang === "pt" ? "Alvo:" : "Target:"}
+                  </span>
                   <button
                     type="button"
                     onClick={setTargetToEndOfYear}
                     className="px-2 py-0.5 text-[11px] rounded-md font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
-                    Dec 31
+                    {lang === "es" ? "31 Dic" : lang === "pt" ? "31 Dez" : "Dec 31"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setTargetYearOffset(5)}
                     className="px-2 py-0.5 text-[11px] rounded-md font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
-                    +5 Yrs
+                    {lang === "es" ? "+5 Años" : lang === "pt" ? "+5 Anos" : "+5 Yrs"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setTargetYearOffset(10)}
                     className="px-2 py-0.5 text-[11px] rounded-md font-semibold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
                   >
-                    +10 Yrs
+                    {lang === "es" ? "+10 Años" : lang === "pt" ? "+10 Anos" : "+10 Yrs"}
                   </button>
                 </div>
               </div>
 
               <div className="flex gap-2.5 pt-2">
                 <Button type="submit" className="flex-1 h-11 text-sm font-black shadow-md hover:shadow-lg transition-all rounded-xl cursor-pointer">
-                  Calculate Age
+                  {lang === "es" ? "Calcular Edad" : lang === "pt" ? "Calcular Idade" : "Calculate Age"}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handleReset}
                   className="h-11 px-3.5 rounded-xl border-2 font-bold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                  title="Reset to default dates"
+                  title={lang === "es" ? "Restablecer fechas" : lang === "pt" ? "Redefinir datas" : "Reset to default dates"}
                 >
                   <RotateCcw className="h-4 w-4" />
                 </Button>
@@ -516,7 +554,7 @@ export default function AgeCalculatorClient({
                     </div>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-tight font-medium">
-                    {result.nextBirthday.months === 0 && result.nextBirthday.days === 0
+                    {result.isBirthdayToday
                       ? t.ageCalculator.happyBirthday
                       : t.ageCalculator.birthdayIn(result.nextBirthday.months, result.nextBirthday.days)}
                   </p>

@@ -27,6 +27,7 @@ export async function uploadToBackend(endpoint: string, files: File[], extraData
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     method: "POST",
     body: formData,
+    signal: AbortSignal.timeout(90000),
   });
 
   if (!response.ok) {

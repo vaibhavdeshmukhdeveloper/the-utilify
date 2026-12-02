@@ -251,7 +251,7 @@ export default function InvestmentCalculatorClient({
 
     const isEs = currentLocale === "es";
     const isPt = currentLocale === "pt";
-    const yearUnit = strings.results.yearsOnly(1).replace(/^\d+\s*/, "").trim();
+    const yearUnit = strings.results.yearsOnly(2).replace(/^\d+\s*/, "").trim();
     const monthWord = isEs || isPt ? "Meses" : "Months";
     const unreachableLabel = isEs ? "Inalcanzable" : isPt ? "Inalcançável" : "Unreachable";
     const perpetualLabel = isEs ? "Fondo Perpetuo" : isPt ? "Fundo Perpétuo" : "Perpetual Fund";
@@ -278,6 +278,9 @@ export default function InvestmentCalculatorClient({
       return { val, note };
     };
 
+    let overrideTotalContributions: number | null = null;
+    let depletedBreakdown: YearlyBreakdown[] | null = null;
+
     // Calculation by Target Mode
     if (calculationTarget === "end_amount") {
       if (rawYears <= 0 || (rawInitialAmount === 0 && rawContribution === 0)) {
@@ -286,10 +289,56 @@ export default function InvestmentCalculatorClient({
       }
       effFV = calcEndAmount(effP, effPMT, effT, effRate, compoundFrequency, contributionTiming, contributionFrequency);
       mainTitle = strings.results.totalFutureWealth;
-      mainValue = formatCurrency(effFV);
-      if (effFV < 0) {
+      if (effFV < 0 && effPMT < 0) {
+        // Simulate period-by-period with $0 depletion floor so withdrawals stop at zero
+        const i = getPeriodicRate(effRate, compoundFrequency, contributionFrequency);
+        const totalPeriods = Math.max(1, Math.round(effT * p));
+        let bal = effP;
+        let actualContrib = 0;
+        const rows: YearlyBreakdown[] = [];
+        for (let period = 1; period <= totalPeriods; period++) {
+          if (contributionTiming === "beginning") {
+            const withdrawal = Math.min(bal, Math.abs(effPMT));
+            bal = Math.max(0, bal - withdrawal);
+            actualContrib -= withdrawal;
+            bal = bal * (1 + i);
+          } else {
+            bal = bal * (1 + i);
+            const withdrawal = Math.min(bal, Math.abs(effPMT));
+            bal = Math.max(0, bal - withdrawal);
+            actualContrib -= withdrawal;
+          }
+          if (period % p === 0) {
+            const yr = period / p;
+            const prinAtYr = effP + actualContrib;
+            rows.push({
+              year: yr,
+              principal: prinAtYr,
+              interest: bal - prinAtYr,
+              balance: bal,
+              label: isEs ? `Año ${yr}` : isPt ? `Ano ${yr}` : `Year ${yr}`,
+            });
+          }
+        }
+        if (totalPeriods % p !== 0) {
+          const totalMonths = Math.round(effT * 12);
+          const wholeY = Math.floor(totalMonths / 12);
+          const remM = totalMonths % 12;
+          const prinFinal = effP + actualContrib;
+          rows.push({
+            year: Number(effT.toFixed(2)),
+            principal: prinFinal,
+            interest: bal - prinFinal,
+            balance: bal,
+            label: remM > 0 ? (isEs ? `Año ${wholeY} (Mes ${remM})` : isPt ? `Ano ${wholeY} (Mês ${remM})` : `Yr ${wholeY} (Mo ${remM})`) : (isEs ? `Año ${wholeY}` : isPt ? `Ano ${wholeY}` : `Year ${wholeY}`),
+          });
+        }
+        effFV = bal;
+        overrideTotalContributions = actualContrib;
+        depletedBreakdown = rows;
         subNote = isEs ? "Tu cartera se agota a cero antes de finalizar el plazo debido a que los retiros superan el crecimiento." : isPt ? "Sua carteira se esgotará antes de terminar o prazo porque os resgates superam o rendimento." : "Your portfolio depletes to zero before the end of the duration due to withdrawals exceeding growth.";
       }
+      mainValue = formatCurrency(effFV);
     } else if (calculationTarget === "contribution") {
       if (rawYears <= 0 || isNaN(rawTargetAmount) || rawTargetAmount < 0) {
         setResult(null);
@@ -328,8 +377,11 @@ export default function InvestmentCalculatorClient({
       }
       mainTitle = strings.results.neededStartingAmount;
       if (effP <= 0) {
+        const excessFV = calcEndAmount(0, effPMT, effT, effRate, compoundFrequency, contributionTiming, contributionFrequency) - effFV;
+        effP = 0;
+        effFV = calcEndAmount(0, effPMT, effT, effRate, compoundFrequency, contributionTiming, contributionFrequency);
         mainValue = formatCurrency(0);
-        subNote = isEs ? `¡No se requiere capital inicial! Solo tus aportes periódicos superan el objetivo por ${formatCurrency(Math.abs(Math.round(effP)))}.` : isPt ? `Nenhum investimento inicial necessário! Apenas seus aportes periódicos já superam o objetivo por ${formatCurrency(Math.abs(Math.round(effP)))}.` : `No initial capital required! Your regular contributions alone exceed the target by ${formatCurrency(Math.abs(Math.round(effP)))}.`;
+        subNote = isEs ? `¡No se requiere capital inicial! Solo tus aportes periódicos superan el objetivo por ${formatCurrency(Math.abs(Math.round(excessFV)))}.` : isPt ? `Nenhum investimento inicial necessário! Apenas seus aportes periódicos já superam o objetivo por ${formatCurrency(Math.abs(Math.round(excessFV)))}.` : `No initial capital required! Your regular contributions alone exceed the target by ${formatCurrency(Math.abs(Math.round(excessFV)))}.`;
       } else {
         mainValue = formatCurrency(effP);
       }
@@ -344,31 +396,66 @@ export default function InvestmentCalculatorClient({
         mainValue = unreachableLabel;
         subNote = isEs ? "No es posible alcanzar un objetivo positivo sin capital inicial ni depósitos." : isPt ? "Não é possível atingir uma meta positiva sem capital inicial nem depósitos." : "Cannot reach a positive target without starting capital or deposits.";
         effRate = 0;
+        effFV = calcEndAmount(effP, effPMT, effT, effRate, compoundFrequency, contributionTiming, contributionFrequency);
       } else {
-        // Bisection numerical solver for annual return rate
-        let low = -0.99; // -99% minimum return
-        let high = 10.0;  // 1000% maximum return
+        // Bisection numerical solver for annual return rate with overflow guard & coarse grid for withdrawals
+        const lowBound = -0.99;
+        let highBound = 10.0;
+        while (highBound > 0.05 && !Number.isFinite(calcEndAmount(effP, effPMT, effT, highBound, compoundFrequency, contributionTiming, contributionFrequency))) {
+          highBound /= 2;
+        }
 
-        const testFVLow = calcEndAmount(effP, effPMT, effT, low, compoundFrequency, contributionTiming, contributionFrequency);
-        const testFVHigh = calcEndAmount(effP, effPMT, effT, high, compoundFrequency, contributionTiming, contributionFrequency);
-        const minFV = Math.min(testFVLow, testFVHigh);
-        const maxFV = Math.max(testFVLow, testFVHigh);
-        const isIncreasing = testFVHigh >= testFVLow;
+        const evalFV = (r: number) => calcEndAmount(effP, effPMT, effT, r, compoundFrequency, contributionTiming, contributionFrequency);
+        let bracketLow = lowBound;
+        let bracketHigh = highBound;
+        let foundBracket = false;
 
-        if (effFV < minFV) {
-          mainTitle = strings.results.neededReturnRate;
-          mainValue = "<-99%";
-          subNote = isEs ? "El objetivo requiere una pérdida de capital superior al 99%." : isPt ? "A meta requer uma perda de capital superior a 99%." : "Target requires a capital loss exceeding 99%.";
-          effRate = isIncreasing ? -0.99 : 10.0;
-        } else if (effFV > maxFV) {
-          mainTitle = strings.results.neededReturnRate;
-          mainValue = ">1000%";
-          subNote = isEs ? "El objetivo requiere una rentabilidad anualizada superior al 1000%." : isPt ? "A meta requer uma rentabilidade anualizada superior a 1000%." : "Target requires an annualized return exceeding 1000%.";
-          effRate = isIncreasing ? 10.0 : -0.99;
+        if (effPMT < 0) {
+          const steps = 120;
+          let prevR = lowBound;
+          let prevVal = evalFV(prevR) - effFV;
+          for (let k = 1; k <= steps; k++) {
+            const curR = lowBound + ((highBound - lowBound) * k) / steps;
+            const curVal = evalFV(curR) - effFV;
+            if (Number.isFinite(prevVal) && Number.isFinite(curVal) && (prevVal === 0 || curVal === 0 || (prevVal < 0) !== (curVal < 0))) {
+              bracketLow = prevR;
+              bracketHigh = curR;
+              foundBracket = true;
+              break;
+            }
+            prevR = curR;
+            prevVal = curVal;
+          }
         } else {
+          const fvLow = evalFV(lowBound);
+          const fvHigh = evalFV(highBound);
+          if (Number.isFinite(fvLow) && Number.isFinite(fvHigh) && effFV >= Math.min(fvLow, fvHigh) && effFV <= Math.max(fvLow, fvHigh)) {
+            foundBracket = true;
+          }
+        }
+
+        if (!foundBracket) {
+          const fvLow = evalFV(lowBound);
+          const fvHigh = evalFV(highBound);
+          mainTitle = strings.results.neededReturnRate;
+          if (Number.isFinite(fvLow) && effFV < Math.min(fvLow, Number.isFinite(fvHigh) ? fvHigh : fvLow)) {
+            mainValue = "<-99%";
+            subNote = isEs ? "El objetivo requiere una pérdida de capital superior al 99%." : isPt ? "A meta requer uma perda de capital superior a 99%." : "Target requires a capital loss exceeding 99%.";
+            effRate = lowBound;
+          } else {
+            mainValue = highBound >= 10 ? ">1000%" : `>${Math.round(highBound * 100)}%`;
+            subNote = isEs ? "El objetivo requiere una rentabilidad anualizada superior al límite máximo." : isPt ? "A meta requer uma rentabilidade anualizada superior ao limite máximo." : "Target requires an annualized return exceeding the maximum solver bound.";
+            effRate = highBound;
+          }
+          const clampedFV = evalFV(effRate);
+          if (Number.isFinite(clampedFV)) effFV = clampedFV;
+        } else {
+          let low = bracketLow;
+          let high = bracketHigh;
+          const isIncreasing = evalFV(high) >= evalFV(low);
           for (let iter = 0; iter < 100; iter++) {
             const mid = (low + high) / 2;
-            const testFV = calcEndAmount(effP, effPMT, effT, mid, compoundFrequency, contributionTiming, contributionFrequency);
+            const testFV = evalFV(mid);
             if (isIncreasing ? testFV < effFV : testFV > effFV) {
               low = mid;
             } else {
@@ -566,10 +653,17 @@ export default function InvestmentCalculatorClient({
     }
 
     // Build accumulation schedule and breakdown
-    const breakdown: YearlyBreakdown[] = [];
+    if (calculationTarget === "length" && (effT === 0 || effT === 100)) {
+      const simulatedFV = calcEndAmount(effP, effPMT, effT, effRate, compoundFrequency, contributionTiming, contributionFrequency);
+      if (Number.isFinite(simulatedFV)) {
+        effFV = simulatedFV;
+      }
+    }
+
+    const breakdown: YearlyBreakdown[] = depletedBreakdown ? [...depletedBreakdown] : [];
     const formatYearRowLabel = (y: number) => (isEs ? `Año ${y}` : isPt ? `Ano ${y}` : `Year ${y}`);
 
-    if (effT <= 0) {
+    if (!depletedBreakdown && effT <= 0) {
       breakdown.push({
         year: 0,
         principal: effP,
@@ -577,7 +671,7 @@ export default function InvestmentCalculatorClient({
         balance: effP,
         label: isEs ? "Capital Inicial" : isPt ? "Capital Inicial" : "Starting Capital",
       });
-    } else {
+    } else if (!depletedBreakdown) {
       for (let year = 1; year <= Math.floor(effT); year++) {
         const balanceAtYear = calcEndAmount(effP, effPMT, year, effRate, compoundFrequency, contributionTiming, contributionFrequency);
         const principalAtYear = effP + effPMT * (year * p);
@@ -596,26 +690,28 @@ export default function InvestmentCalculatorClient({
         const totalMonths = Math.round(effT * 12);
         const wholeY = Math.floor(totalMonths / 12);
         const remM = totalMonths % 12;
-        const finalLabel =
-          remM > 0
-            ? isEs
-              ? `Año ${wholeY} (Mes ${remM})`
-              : isPt
-              ? `Ano ${wholeY} (Mês ${remM})`
-              : `Yr ${wholeY} (Mo ${remM})`
-            : formatYearRowLabel(wholeY);
-        const finalPrincipal = effP + effPMT * (effT * p);
-        breakdown.push({
-          year: Number(effT.toFixed(2)),
-          principal: finalPrincipal,
-          interest: effFV - finalPrincipal,
-          balance: effFV,
-          label: finalLabel,
-        });
+        if (remM > 0 || wholeY > Math.floor(effT)) {
+          const finalLabel =
+            remM > 0
+              ? isEs
+                ? `Año ${wholeY} (Mes ${remM})`
+                : isPt
+                ? `Ano ${wholeY} (Mês ${remM})`
+                : `Yr ${wholeY} (Mo ${remM})`
+              : formatYearRowLabel(wholeY);
+          const finalPrincipal = effP + effPMT * (effT * p);
+          breakdown.push({
+            year: Number(effT.toFixed(2)),
+            principal: finalPrincipal,
+            interest: effFV - finalPrincipal,
+            balance: effFV,
+            label: finalLabel,
+          });
+        }
       }
     }
 
-    const rawTotalContributions = effPMT * (effT * p);
+    const rawTotalContributions = overrideTotalContributions !== null ? overrideTotalContributions : effPMT * (effT * p);
     const totalPrincipalDeposited = effP + rawTotalContributions;
     const totalInterestEarned = effFV - totalPrincipalDeposited;
 
@@ -668,9 +764,9 @@ export default function InvestmentCalculatorClient({
   };
 
   const reset = () => {
-    setTargetAmount("200,000");
-    setInitialAmount("20,000");
-    setAdditionalContribution("1,000");
+    setTargetAmount(formatNumberWithCurrency("200000", currency));
+    setInitialAmount(formatNumberWithCurrency("20000", currency));
+    setAdditionalContribution(formatNumberWithCurrency("1000", currency));
     setYears("10");
     setInterestRate("6");
     setCompoundFrequency("annually");
@@ -800,8 +896,8 @@ export default function InvestmentCalculatorClient({
         <li><strong>P:</strong> Initial starting deposit (Principal).</li>
         <li><strong>PMT:</strong> Periodic recurring contribution per interval (monthly or annual).</li>
         <li><strong>r:</strong> Nominal annual interest rate (in decimal form).</li>
-        <li><strong>m:</strong> Compounding frequency per year ($365$ for daily, $12$ for monthly, $4$ for quarterly, $2$ for semiannual, $1$ for annual).</li>
-        <li><strong>p:</strong> Deposit frequency per year ($12$ for monthly, $1$ for annual).</li>
+        <li><strong>m:</strong> Compounding frequency per year (365 for daily, 12 for monthly, 4 for quarterly, 2 for semiannual, 1 for annual).</li>
+        <li><strong>p:</strong> Deposit frequency per year (12 for monthly, 1 for annual).</li>
         <li><strong>t:</strong> Total investment duration in years.</li>
         <li><strong>i:</strong> Effective interest rate per deposit interval: <MathFormula formula="i = \left(1 + \frac{r}{m}\right)^{m/p} - 1" displayMode={false} className="inline-block" /></li>
         <li><strong>timingFactor:</strong> 1 when contributing at the beginning of the period, or 0 when contributing at the end.</li>
@@ -955,7 +1051,7 @@ export default function InvestmentCalculatorClient({
                         inputMode="numeric"
                         className="h-11 pl-7 pr-3 text-lg font-bold rounded-xl border-2 focus:border-primary transition-all bg-zinc-50/50 dark:bg-zinc-900/50"
                         value={additionalContribution} 
-                        onChange={handleInputChange(setAdditionalContribution)} 
+                        onChange={handleInputChange(setAdditionalContribution, true)} 
                       />
                     </div>
                   </div>
@@ -977,11 +1073,11 @@ export default function InvestmentCalculatorClient({
                       />
                       <div className="flex flex-wrap gap-1 pt-0.5">
                         {[
-                          { label: "5Y", val: "5" },
-                          { label: "10Y", val: "10" },
-                          { label: "15Y", val: "15" },
-                          { label: "20Y", val: "20" },
-                          { label: "30Y", val: "30" },
+                          { label: currentLocale === "es" || currentLocale === "pt" ? "5A" : "5Y", val: "5" },
+                          { label: currentLocale === "es" || currentLocale === "pt" ? "10A" : "10Y", val: "10" },
+                          { label: currentLocale === "es" || currentLocale === "pt" ? "15A" : "15Y", val: "15" },
+                          { label: currentLocale === "es" || currentLocale === "pt" ? "20A" : "20Y", val: "20" },
+                          { label: currentLocale === "es" || currentLocale === "pt" ? "30A" : "30Y", val: "30" },
                         ].map((chip) => (
                           <button
                             key={chip.val}
@@ -1010,7 +1106,7 @@ export default function InvestmentCalculatorClient({
                         inputMode="decimal"
                         className="h-11 text-lg font-bold rounded-xl border-2 focus:border-primary transition-all bg-zinc-50/50 dark:bg-zinc-900/50"
                         value={interestRate} 
-                        onChange={handleInputChange(setInterestRate)} 
+                        onChange={handleInputChange(setInterestRate, true)} 
                       />
                       <div className="flex flex-wrap gap-1 pt-0.5">
                         {[
@@ -1048,7 +1144,7 @@ export default function InvestmentCalculatorClient({
                     <Label className="text-[11px] font-bold uppercase text-muted-foreground">{strings.labels.compoundInterval}</Label>
                     <Select value={compoundFrequency} onValueChange={(val) => val && setCompoundFrequency(val)}>
                       <SelectTrigger className="h-10 rounded-xl border-2 font-medium text-xs sm:text-sm">
-                        <SelectValue placeholder="Select frequency" />
+                        <SelectValue placeholder={currentLocale === "es" ? "Seleccionar frecuencia" : currentLocale === "pt" ? "Selecionar frequência" : "Select frequency"} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="annually">{strings.labels.frequencies.annually}</SelectItem>
@@ -1135,7 +1231,7 @@ export default function InvestmentCalculatorClient({
                             {strings.results.targetBalance}
                           </div>
                           <div className="text-base sm:text-lg font-bold text-white">
-                            {currencyInfo.symbol}{result.targetBalance}
+                            {formatCurrency(Math.round(parseFloat(parseNumber(targetAmount)) || 0))}
                           </div>
                         </div>
                       )}
@@ -1145,16 +1241,16 @@ export default function InvestmentCalculatorClient({
                           {strings.results.startingPrincipal}
                         </div>
                         <div className="text-base sm:text-lg font-bold text-white">
-                          {currencyInfo.symbol}{result.startingAmount}
+                          {formatCurrency(result.rawStartingAmount)}
                         </div>
                       </div>
 
                       <div>
                         <div className="text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-0.5">
-                          {parseFloat(result.totalContributions.replace(/,/g, "")) < 0 ? strings.results.withdrawals : strings.results.totalContributions}
+                          {result.rawTotalContributions < 0 ? strings.results.withdrawals : strings.results.totalContributions}
                         </div>
                         <div className="text-base sm:text-lg font-bold text-white">
-                          {currencyInfo.symbol}{result.totalContributions.replace("-", "")}
+                          {formatCurrency(Math.abs(result.rawTotalContributions))}
                         </div>
                       </div>
 
@@ -1163,7 +1259,7 @@ export default function InvestmentCalculatorClient({
                           {result.isLoss ? strings.results.totalLoss : strings.results.totalInterest}
                         </div>
                         <div className={`text-base sm:text-lg font-bold ${result.isLoss ? "text-red-400" : "text-emerald-400"}`}>
-                          {result.isLoss ? `-${currencyInfo.symbol}${result.totalInterest.replace("-", "")}` : `+${currencyInfo.symbol}${result.totalInterest}`}
+                          {(result.rawTotalInterest >= 0 ? "+" : "") + formatCurrency(result.rawTotalInterest)}
                         </div>
                       </div>
                     </div>
@@ -1174,10 +1270,11 @@ export default function InvestmentCalculatorClient({
                 <div className="flex flex-col gap-4 w-full">
                   <DonutChart 
                     currencyCode={currency}
-                    invested={(parseFloat(result.startingAmount.replace(/,/g, "")) || 0) + (parseFloat(result.totalContributions.replace(/,/g, "")) || 0)} 
-                    returns={parseFloat(result.totalInterest.replace(/,/g, "")) || 0} 
+                    lang={lang}
+                    invested={result.rawStartingAmount + result.rawTotalContributions} 
+                    returns={result.rawTotalInterest} 
                   />
-                  <GrowthChart currencyCode={currency} breakdown={result.breakdown} />
+                  <GrowthChart currencyCode={currency} lang={lang} breakdown={result.breakdown} />
                 </div>
 
                 {/* Yearly Breakdown Table */}

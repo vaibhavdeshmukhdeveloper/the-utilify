@@ -23,32 +23,31 @@ Welcome to **The Utilify** — a professional-grade, privacy-first, free suite o
 ### Frontend (`/src`)
 - **Framework:** Next.js 16 (App Router, Turbopack) + React 19 + TypeScript.
 - **Styling:** Tailwind CSS v4 CSS-first architecture (`@import "tailwindcss";` in `src/app/globals.css`, no `tailwind.config.js`).
-- **Theme:** `next-themes` (Dark/Light mode with glassmorphic navigation and animated theme toggles).
-- **Icons & UI:** `lucide-react`, Base UI / Radix Primitives (`components.json` with style `base-nova`), `sonner` for toast notifications.
+- **Theme & Typography:** `next-themes` (Dark/Light mode with glassmorphic navigation and animated theme toggles) and Google Fonts `Inter` (`--font-inter`) / `Outfit` (`--font-outfit`) configured in `src/app/layout.tsx`.
+- **Icons & UI:** `lucide-react`, `@base-ui/react` (`components.json` with style `base-nova`; no Radix UI packages are installed), `sonner` for toast notifications.
 - **Micro-Interactions:** `canvas-confetti` (`src/lib/confetti.ts`) for celebratory feedback on copying, calculations, and downloads.
-- **Math Rendering:** `katex` + `src/components/MathFormula.tsx` (with automatic double-backslash and control character normalization: `\x0c` -> `\\f`, `\t(?=[a-zA-Z])` -> `\\t`) for LaTeX math formulas in interactive financial/health tools, plus server-side KaTeX rendering in blog articles (`src/app/blog/[slug]/page.tsx`) via custom `marked` extensions with `sanitizeMath()` control character normalization (`\x0c` -> `\\f`, `\t(?=[a-zA-Z])` -> `\\t`).
+- **Math Rendering:** `katex` + `src/components/MathFormula.tsx` (normalizing `\x0c` -> `\\f`, `\t(?=[a-zA-Z])` -> `\\t`, and double backslashes `\\\\([a-zA-Z]+)` -> `\\$1`) for LaTeX formulas in interactive financial/health tools, plus server-side KaTeX rendering in blog articles (`src/app/blog/[slug]/page.tsx`) via custom `marked` extensions with `sanitizeMath()` control character normalization (`\x0c` -> `\\f`, `\x08` -> `\\b`, `\r(?=[a-zA-Z])` -> `\\r`, `\t(?=[a-zA-Z])` -> `\\t`).
 - **Client Execution:** Formatters, encoders, calculators, QR generation (`qrcode`), Markdown parsing (`marked`), PX to REM converters, and batch image compression (via `jszip` + Canvas API) execute 100% client-side for zero server latency.
-- **Privacy-First Multi-Currency Engine:** `src/lib/currency.ts` providing 36 popular world currencies (`POPULAR_CURRENCIES`), client-side timezone/locale auto-detection without server requests or IP lookups, persistent multi-tab synchronized storage (`theutilify_preferred_currency`), formatting helpers (`formatCurrencyValue`, `formatNumberWithCurrency`), and the interactive `<CurrencySelector />` component.
+- **Privacy-First Multi-Currency Engine:** `src/lib/currency.ts` providing **38 popular world currencies** (`POPULAR_CURRENCIES`), client-side timezone/locale auto-detection without server requests or IP lookups, Indian Lakh/Crore vs. Western numbering, `localStorage` persistence (`theutilify_preferred_currency`) with same-window custom event sync (`theutilify:currency-change`), formatting helpers (`formatCurrencyValue`, `formatCompactCurrency`, `formatNumberWithCurrency`), `useCurrency()`, and `<CurrencySelector />`.
 - **High-Density 2-Column Responsive Layout Architecture:** All 30 tools implement a space-effective 2-column layout (`grid grid-cols-1 lg:grid-cols-12 gap-6`) positioning inputs on the left and sticky live preview/results on the right (`lg:sticky lg:top-24`), maximizing above-the-fold workspace efficiency on desktop and cleanly stacking on mobile.
 - **Recently Visited Tools Tray:** `ToolLayout.tsx` automatically logs visited tools to `localStorage` (`utilify-recent-tools`, maximum 4 items) for fast navigation.
-- **Embed Engine:** `/embed/[tool]` route rendering standalone iframe widgets with canonical backlinks for 15 interactive tools, accompanied by `EmbedModal.tsx` for 1-click embed code copying.
-- **Internal API Proxies & Utilities:** Dedicated Next.js Route Handlers (`/api/ratings`, `/api/markdown-to-pdf`) proxy client requests to Cloud Run backend microservices with automatic fallback to local memory/temp file caching. Standalone Edge and Node routes provide dynamic OpenGraph card generation (`/api/og`), client image compression fallback (`/api/image-compressor` via Sharp), and on-demand search engine indexing (`/api/indexnow`).
-- **Monetization & Promotion:** Google AdSense (`ca-pub-6366007730203648`, toggled by `NEXT_PUBLIC_ADS_ENABLED`), Google Ads tag (`AW-936767269`), and `CrossPromo.tsx` featuring developer Android apps on Google Play.
+- **Embed Engine:** `/embed/[tool]` route rendering standalone iframe widgets with canonical backlinks for **22 embeddable routes** in `EMBEDDABLE_TOOLS` (`src/app/embed/[tool]/page.tsx`), accompanied by `EmbedModal.tsx` for 1-click embed code copying (`ToolLayout.tsx` maintains a matching `isEmbeddableTool` list of 22 slugs — keep both aligned when adding embeddable tools).
+- **Dynamic OpenGraph & Internal API Routes:**
+  - `/api/og` (`src/app/api/og/route.tsx`) and `src/app/opengraph-image.tsx` use Next.js built-in `next/og` (`ImageResponse`) on `runtime = "edge"` (not `@vercel/og`).
+  - `src/app/blog/[slug]/opengraph-image.tsx` uses `next/og` on `runtime = "nodejs"` reading lightweight metadata from `src/lib/blog-meta.ts` (decoupled from `src/lib/blog-data.ts` to stay under Vercel's 1MB Edge bundle limit).
+  - Route Handlers `/api/ratings` and `/api/markdown-to-pdf` proxy client requests to the FastAPI backend with automatic fallback caching on `/api/ratings`, while `/api/image-compressor` (Sharp) and `/api/indexnow` provide Node.js image compression fallback and on-demand IndexNow submission.
+- **Monetization & Promotion:** Google AdSense (`ca-pub-6366007730203648`) and Google Ads tag (`AW-936767269`) scripts load in `src/app/layout.tsx`, while `<AdBanner />` ad slot rendering is gated by `NEXT_PUBLIC_ADS_ENABLED === "true"`; `CrossPromo.tsx` features developer Android apps on Google Play.
 
 ### Backend (`/backend`)
-- **Runtime:** Python 3.11 + FastAPI + Uvicorn.
-- **AI Background Removal:** `rembg[cpu]` with ONNX runtime models (default `isnet-general-use`, options `silueta`, `u2net`, `u2net_human_seg`, `u2net_cloth_seg`) with strict single-session memory management and explicit garbage collection.
-- **PDF Manipulation:** PyMuPDF (`fitz`) for fast in-memory page splitting, merging, and 150 DPI page-to-PNG ZIP streaming.
-- **Document Compiling:** Playwright Chromium Headless for styled HTML/Markdown-to-A4-PDF rendering with 1cm print margins.
-- **Persistent Ratings Database:** Google Cloud Firestore (Native Mode, Always Free Tier) via `google-cloud-firestore` with serverless atomic increments (`firestore.Increment`) and local JSON fallback (`_resolve_ratings_file()`) for offline development.
-- **RFC 5987 / RFC 6266 Unicode Downloads:** `format_content_disposition(filename)` providing percent-encoded UTF-8 directives (`filename*=UTF-8''...`) with sanitized ASCII fallbacks to prevent `latin-1` byte header crashes on international filenames.
+- **Runtime:** Python 3.11 + FastAPI + Uvicorn + Docker on Google Cloud Run (`rembg[cpu]` ONNX background removal, PyMuPDF `fitz` PDF splitting/merging/rasterization, Playwright Chromium headless HTML-to-PDF with SSRF route blocking, Google Cloud Firestore ratings with local JSON fallback, and RFC 5987 Unicode download headers).
+- See [backend/AGENTS.md](backend/AGENTS.md) for full endpoint contracts, SSRF protection, single-session memory/threading invariants, Firestore persistence, and Cloud Run operations.
 
 ---
 
 ## 2. Platform Catalog (30 Production Tools & Programmatic Landing Pages)
 
 ### PDF Tools (5)
-1. **PDF to Image (`/pdf-to-image`):** Converts multi-page PDF documents into high-DPI (150 DPI) PNGs packaged into a ZIP archive in RAM.
+1. **PDF to Image (`/pdf-to-image`):** Converts multi-page PDF documents into high-DPI (150 DPI) PNG or JPG images packaged into a ZIP archive in RAM.
 2. **PDF to JPG (`/pdf-to-jpg`):** Dedicated high-volume programmatic landing page converting multi-page PDFs to JPG images for rapid sharing.
 3. **Split PDF (`/split-pdf`):** Extracts custom page numbers or ranges (e.g. `1-3, 5, 8-10`) into an isolated PDF, or splits every individual page into separate PDFs bundled in a ZIP archive.
 4. **Merge PDF (`/merge-pdf`):** Combines multiple uploaded PDF files sequentially into a single unified document.
@@ -65,8 +64,8 @@ Welcome to **The Utilify** — a professional-grade, privacy-first, free suite o
 13. **White Background Product Photos (`/white-background-product-photos`):** Replaces messy backdrops with pure `#FFFFFF` Amazon, Shopify, and eBay compliant studio backgrounds.
 
 ### Financial & Health Calculators (7)
-14. **SIP Calculator (`/sip-calculator`):** Systematic Investment Plan compound wealth growth calculator with step-up SIP, inflation adjustment, multi-currency support (`CurrencySelector.tsx`), dynamic comma grouping, preset scenarios, 1-click reset, LaTeX formula breakdowns, and interactive Canvas/Chart visualizers (`CalculatorCharts.tsx`).
-15. **Investment Calculator (`/investment-calculator`):** Comprehensive compound wealth calculator featuring a 5-target solver (End Balance, Starting Amount, Regular Contribution, Return Rate, Investment Horizon), drawdown / negative contribution support, 5 compounding frequencies (Annually, Semi-Annually, Quarterly, Monthly, Daily), strictly monthly deposits ($12 \times PMT$/year), multi-currency support, dynamic comma grouping, and preset scenarios.
+14. **SIP Calculator (`/sip-calculator`):** Systematic Investment Plan monthly compound wealth growth calculator with monthly/annual compounding frequencies, beginning/end timing, multi-currency support (`CurrencySelector.tsx`), dynamic comma grouping, preset scenarios, 1-click reset, CSV export, LaTeX formula breakdowns, and interactive SVG visualizers (`CalculatorCharts.tsx`).
+15. **Investment Calculator (`/investment-calculator`):** Comprehensive compound wealth calculator featuring a 5-target solver (End Balance, Starting Amount, Regular Contribution, Return Rate, Investment Horizon), drawdown / negative contribution support, 5 compounding frequencies (Annually, Semi-Annually, Quarterly, Monthly, Daily), monthly or annual contribution frequency (`contribFreq`), beginning/end timing, multi-currency support, dynamic comma grouping, and preset scenarios.
 16. **FIRE Calculator (`/fire-calculator`):** Financial Independence Retire Early calculator computing 4% rule targets, Lean FIRE (75%), Standard FIRE (100%), and Fat FIRE (125%) milestones with Fisher inflation adjustment, 100+ year horizon handling, multi-currency support, dynamic comma grouping, and localized milestone dates.
 17. **BMI Calculator (`/bmi-calculator`):** Body Mass Index and healthy weight calculator (Metric & Imperial) with WHO classification tiers, healthy weight ranges, and LaTeX proof breakdowns.
 18. **Date Calculator (`/date-calculator`):** Date arithmetic, interval duration, business day counts, and timezone-safe duration breakdown.
@@ -75,7 +74,7 @@ Welcome to **The Utilify** — a professional-grade, privacy-first, free suite o
 
 ### Developer Utilities & Text Tools (10)
 21. **JSON Formatter & Validator (`/json-formatter`):** Real-time JSON validation, tree/raw view toggles, key sorting, indentation formatting (2/4 spaces/tabs), and minification.
-22. **Password Generator (`/password-generator`):** Cryptographically secure (`crypto.getRandomValues`) customizable passwords and passphrases with entropy score and NIST-aligned strength analyzer.
+22. **Password Generator (`/password-generator`):** Cryptographically secure (`crypto.getRandomValues` with rejection sampling and unbiased Fisher-Yates shuffle) customizable passwords with entropy score, NIST-aligned strength analyzer, and deep-link URL parameter support.
 23. **QR Code Generator (`/qr-generator`):** Customizable QR generator for URLs, Wi-Fi credentials, vCards, Email, and plain text with error correction levels (L/M/Q/H), color pickers, and PNG/SVG downloads.
 24. **Word Counter & Text Analyzer (`/word-counter`):** Real-time character, word, sentence, paragraph, reading time, speaking time, and top-keyword frequency analyzer.
 25. **Case & Text Converter (`/text-converter`):** Multi-case string conversion (camelCase, PascalCase, snake_case, kebab-case, UPPERCASE, lowercase, Title Case, Sentence case) and whitespace normalization.
@@ -96,16 +95,16 @@ Welcome to **The Utilify** — a professional-grade, privacy-first, free suite o
 - **Dual Translation Architecture:**
   1. **Tool Metadata & SEO (`src/lib/i18n/translations.ts`):** Centralized translation repository with tool names, titles, meta descriptions, feature lists, step-by-step guides, and localized FAQs for Spanish and Portuguese. Also exports `getCanonicalToolSlug(slug)` and `getLanguageFromPathname(pathname)` for language-agnostic tool resolution.
   2. **UI Strings & Components (`src/lib/i18n/ui-strings.ts`):** Centralized dictionary providing typed, zero-leakage strings (`getUIStrings(lang)`) for navigation, footer, tool layout headers/badges, file uploader labels, rating widget copy, currency labels, and cross-promotion across English, Spanish, and Portuguese.
-- **Bidirectional `hreflang` Tags:** Automatically injected into `<head>` alternates (`en`, `es`, `pt`, and `x-default`) on both English and localized pages to prevent duplicate content penalties.
+- **Bidirectional `hreflang` Tags:** Automatically configured via `alternates.languages` (`en`, `es`, `pt`, and `x-default`) across localized routes (`/[lang]/[tool]`, `/es`, `/pt`) and core English tool pages to prevent duplicate content penalties.
 
 ---
 
 ## 4. Generative Engine Optimization (GEO) & AI Crawlers
 
 ### Machine-Readable LLM Manifests
-- **`/llms.txt` (`public/llms.txt` and App Router route `src/app/llms.txt`):** Concise markdown index designed for LLMs, Perplexity, and AI search engines detailing the site's privacy-first architecture, tools, and category hubs.
-- **`/llms-full.txt` (`public/llms-full.txt` and App Router route `src/app/llms-full.txt`):** Comprehensive technical manifest documenting full URL endpoints, math formulas, schemas, and usage specifications.
-- **Discovery Link:** `<link rel="describedby" href="/llms.txt" type="text/plain">` in root layout (`src/app/layout.tsx`).
+- **`/llms.txt` (`src/app/llms.txt/route.ts`):** Concise markdown index designed for LLMs, Perplexity, and AI search engines detailing the site's privacy-first architecture, tools, and category hubs.
+- **`/llms-full.txt` (`src/app/llms-full.txt/route.ts`):** Comprehensive technical manifest documenting full URL endpoints, math formulas, schemas, and usage specifications (`src/app/llms-full.txt/route.ts` dynamically embeds `blogMetadata` from `src/lib/blog-meta.ts` with `dynamic = "force-static"`).
+- **Discovery Links (`src/app/layout.tsx`):** `<link rel="describedby" type="text/markdown" href="https://www.theutilify.com/llms.txt">`, `<link rel="alternate" type="text/plain" href="https://www.theutilify.com/llms.txt">`, and `<link rel="alternate" type="application/rss+xml" href="https://www.theutilify.com/feed.xml">`.
 
 ### AI Crawler Configuration (`src/app/robots.ts`)
 Explicitly welcomes modern AI indexers alongside standard search bots while disallowing `/api/`:
@@ -138,19 +137,19 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 - Built using `ComparisonLayout.tsx`.
 
 ### Automated Search Engine & IndexNow Submission
-- **Lifecycle Hook (`package.json`):** `"postbuild": "node scripts/ping-search-engines.mjs"` automatically triggers upon successful static builds on Vercel and Google Cloud Run.
-- **IndexNow Protocol:** Automatically submits all **212 platform URLs** to `api.indexnow.org` and `yandex.com/indexnow` with domain verification key `8e4f1a293c7d4b6e8a0f2c4e6a8d0b2f`.
-- **On-Demand Endpoints:** `npm run ping` CLI command and `GET /api/indexnow?action=submit-all`.
+- **Lifecycle Hook (`package.json`):** `"postbuild": "node scripts/ping-search-engines.mjs"` automatically triggers upon successful production builds on Vercel and Google Cloud Run.
+- **IndexNow Protocol:** Automatically submits all platform URLs (currently **230 URLs**: 51 static base routes, 38 localized routes, and 141 blog posts dynamically parsed from `src/lib/blog-data.ts`) to 3 IndexNow endpoints (`api.indexnow.org/indexnow`, `www.bing.com/indexnow`, and `yandex.com/indexnow`) with domain verification key `8e4f1a293c7d4b6e8a0f2c4e6a8d0b2f`, plus Google and Bing XML sitemap pings.
+- **On-Demand Endpoints:** `npm run ping` (or `npm run indexnow`) CLI command and `GET /api/indexnow?action=submit-all` (via `src/lib/indexnow.ts`).
 
 ### Dynamic OpenGraph & Meta Engine (`src/app/api/og/route.tsx` & File-Based OG)
-- **API Route:** Edge runtime dynamic 1200x630 OG image generator (`/api/og`) accepting `title`, `description`, `category`, and `badge`. Auto-linked across tool pages, category hubs, and root layout.
-- **File-Based Blog OG:** Dedicated Next.js Edge metadata generator `src/app/blog/[slug]/opengraph-image.tsx` rendering customized, branded cards for each of the 141 articles.
+- **API Route:** Edge runtime dynamic 1200x630 OG image generator (`/api/og`, using `next/og` `ImageResponse`) accepting `title`, `description`, `category`, and `badge`. Linked across tool pages, category hubs, root layout, and blog post metadata (`src/app/blog/[slug]/page.tsx`).
+- **File-Based Blog OG:** Dedicated Next.js Node.js runtime metadata generator `src/app/blog/[slug]/opengraph-image.tsx` reading lightweight metadata from `src/lib/blog-meta.ts` to render customized branded cards for each of the 141 articles without exceeding Vercel's 1MB Edge limit.
 
 ### Dynamic RSS 2.0 Feed (`src/app/feed.xml/route.ts`)
 - Automated XML feed generated from 141 in-depth articles in `src/lib/blog-data.ts`.
 
 ### Structured Data (Schema.org JSON-LD) & Article Headings
-- **Tool Pages:** `src/lib/seo-helpers.ts` provides `getSoftwareAppSchema()` with `SoftwareApplication`, `AggregateRating`, and `offers: { price: "0.00" }`.
+- **Tool Pages:** `src/lib/seo-helpers.ts` provides `getSoftwareAppSchema()` with `SoftwareApplication`, `offers: { price: "0.00" }`, and conditional `AggregateRating` (emitted only when `reviewCount > 0 && ratingValue > 0`).
 - **Tool Layout:** `src/components/ToolLayout.tsx` automatically injects `FAQPage`, `HowTo`, and `BreadcrumbList` JSON-LD schemas.
 - **Blog Pages:** `src/app/blog/[slug]/page.tsx` injects `Article` and `BreadcrumbList` JSON-LD. In addition, the custom `marked` heading renderer automatically extracts kebab-case anchor IDs for `h2` and `h3` headings (`scroll-mt-24`), driving both the interactive `<TableOfContents />` and search sitelinks.
 - **Comparison Pages:** `src/components/ComparisonLayout.tsx` injects `FAQPage` and `BreadcrumbList` JSON-LD.
@@ -161,10 +160,9 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 ## 6. Mathematical, Timezone & Core Logic Standards
 
 1. **Investment & Financial Compounding:**
-   - Always structure investment contributions as a monthly loop ($12 \times PMT$/year) rather than period-dependent loops.
-   - For daily compounding, compound the balance daily ($365/yr$) while keeping contributions strictly monthly ($12/yr$).
-   - Ensure strict monotonic ordering: $Daily > Monthly > Quarterly > Semi-Annually > Annually$.
-   - **5-Target Solver Support:** When implementing financial calculators, support multi-target solving (End Balance, Starting Amount, Regular Contribution, Return Rate, and Horizon) with numerical iteration (binary search / Newton-Raphson) bounded by realistic financial limits.
+   - Convert annual rate to effective periodic rate per contribution via `getPeriodicRate()`: $\left(1 + \frac{r}{m}\right)^{m/p} - 1$, supporting both monthly ($p = 12$) and annual ($p = 1$) contribution frequencies (`contribFreq`) across compounding frequencies $m \in \{365, 12, 4, 2, 1\}$ and beginning/end-of-period timing.
+   - Ensure strict monotonic ordering for positive rates: $Daily > Monthly > Quarterly > Semi-Annually > Annually$.
+   - **5-Target Solver Support:** When implementing financial calculators (`InvestmentCalculatorClient.tsx`), support multi-target solving (End Balance, Starting Amount, Regular Contribution, Return Rate, and Horizon) with numerical iteration (binary search) bounded by realistic financial limits.
    - **Drawdown & Negative Cashflows:** Safely support negative contributions (retirement withdrawals/decumulation) without crashing or infinite loops when the drawdown exceeds growth.
 
 2. **Dynamic Comma Grouping & Input Normalization:**
@@ -182,6 +180,7 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
        return new Date(y, m - 1, d);
      }
      ```
+   - For calendar-month additions and age stepping (`AgeCalculatorClient.tsx`, `DateCalculatorClient.tsx`), use `addCalendarMonths(date, months)` with month-end day clamping (`Math.min(originalDay, maxDaysInTargetMonth)`) so Jan 31 + 1 month clamps to Feb 28/29 instead of rolling into March.
    - For calendar day counts, use UTC timestamps (`Date.UTC(y, m, d)`) to eliminate 23-hour or 25-hour Daylight Saving Time (DST) clock-shift discrepancies:
      ```ts
      const utcA = Date.UTC(dateA.getFullYear(), dateA.getMonth(), dateA.getDate());
@@ -190,7 +189,7 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
      ```
 
 4. **Small-Quantity Precision:**
-   - When converting measurements (e.g. milligrams to metric tons), avoid blanket `toFixed(6)` which rounds small values to `"0"`. Use `toPrecision(6)` fallback for numbers $< 10^{-6}$ or $\ge 10^{10}$.
+   - When converting measurements (`UnitConverterClient.tsx`), avoid blanket `toFixed(6)` which rounds small values to `"0"`. Snap floating-point epsilon noise (`Math.abs(num - Math.round(num)) < 1e-11`) and use `toPrecision(6)` fallback for numbers $< 10^{-6}$ or $\ge 10^{10}$.
 
 5. **Division-by-Zero Safety & Horizon Modeling:**
    - In fluid typography `clamp()`, guard against `baseSize <= 0` and equal viewport boundaries (`clampMaxVw <= clampMinVw`).
@@ -200,8 +199,7 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 6. **Template Literal LaTeX Escaping Standards & Control Character Safety:**
    - In JavaScript/TypeScript template literals (e.g. `src/lib/blog-data.ts`), **ALWAYS** escape LaTeX command backslashes with double backslashes: `\\frac`, `\\text`, `\\times`, `\\log`, `\\approx`, `\\sqrt`, `\\le`, `\\ge`, `\\pm`, `\\cdot`, etc.
    - **Critical JS Parser Pitfall:** In JS template literals, `\f` evaluates to Form Feed (`\x0c`) and `\t` evaluates to Tab (`\x09`). If written with single backslashes (`\frac`, `\text`), the runtime string receives `\x0crac` and `\x09ext`, corrupting KaTeX parsing.
-   - Both `src/app/blog/[slug]/page.tsx` (`sanitizeMath()`) and client-side `<MathFormula formula="..." />` (`src/components/MathFormula.tsx`) explicitly normalize control characters: `.replace(/\x0c/g, "\\f").replace(/\t(?=[a-zA-Z])/g, "\\t")` before KaTeX compilation. The lookahead `(?=[a-zA-Z])` ensures that any LaTeX command starting with `\t` (e.g. `\text`, `\times`, `\theta`, `\to`, `\tau`) has its escaped backslash restored while preserving legitimate tab formatting elsewhere.
-   - In client components, `<MathFormula formula="..." />` defensively normalizes double backslashes via `.replace(/\\\\([a-zA-Z]+)/g, "\\$1")` so formulas render correctly whether passed with single or double backslashes.
+   - `src/app/blog/[slug]/page.tsx` (`sanitizeMath()`) normalizes `.replace(/\x0c/g, "\\f").replace(/\x08/g, "\\b").replace(/\r(?=[a-zA-Z])/g, "\\r").replace(/\t(?=[a-zA-Z])/g, "\\t")` before KaTeX compilation, and `<MathFormula formula="..." />` (`src/components/MathFormula.tsx`) normalizes `\x0c`, `\t(?=[a-zA-Z])`, and double backslashes `.replace(/\\\\([a-zA-Z]+)/g, "\\$1")` so formulas render correctly whether passed with single or double backslashes. The lookahead `(?=[a-zA-Z])` ensures LaTeX commands starting with `\t` or `\r` (e.g. `\text`, `\times`, `\theta`, `\to`, `\tau`, `\rightarrow`) are restored while preserving legitimate whitespace formatting elsewhere.
    - **Markdown Inline Code in Template Literals:** When writing backtick snippets inside template literals, format carefully (e.g. `(\`\` \`\`\` \`\`)`) to prevent premature termination of template literals.
 
 7. **Unicode Character Safety in String Tools:**
@@ -212,18 +210,22 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 8. **Calculator Boundary Handling, Presets & 1-Click Resets:**
    - Every financial and health calculator must provide quick scenario presets (e.g., "College Fund", "Retirement Nest Egg", "Down Payment") and a 1-click Reset button restoring verified defaults.
 
+9. **Cryptographic Randomness (No Modulo Bias):**
+   - Security generators (`PasswordGeneratorClient.tsx`) must use `window.crypto.getRandomValues` with rejection sampling (`max = Math.floor(0x100000000 / len) * len`) and unbiased Fisher-Yates shuffling rather than `Math.random()` or biased `% len`.
+
 ---
 
 ## 7. Interactive Components & Platform Features
 
-- **Global Command Palette (`CommandPalette.tsx`):** `Ctrl+K` / `Cmd+K` instant search modal across all tools, categories, and blog posts.
-- **Multi-Currency Selector (`CurrencySelector.tsx`):** Privacy-first currency selector supporting 36 currencies with flag icons, search filtering, client-side timezone auto-detection, and persistent multi-tab localStorage synchronization.
+- **Global Command Palette (`CommandPalette.tsx`):** `Ctrl+K` / `Cmd+K` instant search modal across the 30 platform tools (`toolsList`) and recently visited tools (`utilify-recent-tools`).
+- **Multi-Currency Selector (`CurrencySelector.tsx`):** Privacy-first currency selector supporting 38 currencies with flag icons, search filtering, client-side timezone auto-detection, and persistent `localStorage` + custom event synchronization.
 - **High-Density 2-Column Tool Layout:** Standardized across all 30 tools to maximize viewport utility on desktop (`grid-cols-1 lg:grid-cols-12`) while keeping inputs and outputs simultaneously visible above the fold.
 - **Recently Visited Tools Tray:** Client-side tracking in `localStorage` (`utilify-recent-tools`, up to 4 tools) embedded across tool navigation.
-- **Tool Workflow Chaining (`ToolWorkflowChaining.tsx`):** Contextual next-action recommendations displayed after a tool output is produced.
+- **Tool Workflow Chaining (`ToolWorkflowChaining.tsx`):** Contextual next-action recommendations automatically rendered inside `ToolLayout.tsx` with no props (derives tool slug and language via `usePathname()`).
 - **Interactive Playground (`HeroPlayground.tsx`):** Live interactive micro-demo tabs on the homepage for instant user engagement.
 - **Before/After Comparison Slider (`BeforeAfterSlider.tsx`):** Interactive split-view comparison slider for image processing tools.
-- **Financial Visualizers (`CalculatorCharts.tsx`):** Interactive canvas/SVG visualizers for wealth projections and compound growth breakdowns.
+- **File Uploader (`FileUploader.tsx`):** Drag-and-drop and `Ctrl+V` image paste uploader; clears selected `files` on successful `onUpload` (retaining files on error for retry). Parent tools reset uploader UI via an `uploaderKey` state when clicking "Convert Another".
+- **Financial Visualizers (`CalculatorCharts.tsx`):** Interactive SVG visualizers (`DonutChart`, `GrowthChart`) localized for `en`, `es`, and `pt`, dynamically imported with `ssr: false`.
 - **Embed Engine Modal (`EmbedModal.tsx`):** Shareable responsive iframe snippet generator with live preview and dimension toggles.
 - **Language Switcher (`LanguageSwitcher.tsx`):** Dropdown and inline language switcher with smooth route transition across `en`, `es`, and `pt`.
 - **Authentic Community Rating Widget (`RatingWidget.tsx`):** 5-star interactive rating widget backed by Firestore with client-side localStorage state tracking.
@@ -246,6 +248,7 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 | Variable | Description | Example / Default |
 | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | Base URL of the FastAPI backend microservices | `http://localhost:8000` or Cloud Run URL |
+| `API_URL` | Optional server-side fallback for `NEXT_PUBLIC_API_URL` (used in `/api/ratings`) | `http://localhost:8000` |
 | `NEXT_PUBLIC_ADS_ENABLED` | Feature flag to render Google AdSense ad banners | `"true"` or `"false"` |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Google Search Console verification meta token | `J4toVdS11NHqtlWUwoDiHulzd2YyK-mYS7HxQzuOurA` |
 | `NEXT_PUBLIC_YANDEX_SITE_VERIFICATION` | Yandex Webmaster verification meta token | `31ab4f299bc6b423` |
@@ -271,9 +274,10 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
        customFaqs?: { question: string; answer: string }[];
        initialTab?: string;
        defaultFormat?: string;
+       initialFormat?: string;
      }
      ```
-   - Implement the **High-Density 2-Column Layout** inside the client:
+   - Implement the **High-Density 2-Column Layout** inside the client (`ToolLayout` automatically renders `<ToolWorkflowChaining />` below the tool card — do not render it a second time inside children):
      ```tsx
      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
        <div className="lg:col-span-5 space-y-6">
@@ -284,15 +288,15 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
        </div>
      </div>
      ```
-   - Add tool route to `src/app/sitemap.ts`, `src/components/ToolsGrid.tsx`, `src/components/Footer.tsx`, and `src/app/embed/[tool]/page.tsx` (if embeddable).
+   - Register the tool across: `src/app/sitemap.ts`, `src/components/ToolsGrid.tsx`, `src/components/Footer.tsx`, `src/components/CommandPalette.tsx` (`toolsList`), `src/components/ToolWorkflowChaining.tsx`, `src/components/ToolLayout.tsx` (`isBackendTool` / `isEmbeddableTool`), `src/app/embed/[tool]/page.tsx` (`EMBEDDABLE_TOOLS` if embeddable), `src/lib/indexnow.ts`, `scripts/ping-search-engines.mjs`, `src/app/llms.txt/route.ts`, and `src/app/llms-full.txt/route.ts`.
    - If localizing, add translation dictionary in `src/lib/i18n/translations.ts` and add dynamic component in `src/app/[lang]/[tool]/page.tsx`.
 
 2. **Creating Programmatic Long-Tail Landing Pages:**
    - For high-volume specialized search intents (e.g. `/pdf-to-jpg`, `/compress-png`, `/compress-jpeg`, `/compress-webp`, `/business-days-calculator`, `/make-signature-transparent`, `/white-background-product-photos`), do **NOT** create duplicate client components or redundant wrapper files.
    - Simply create `src/app/<slug>/page.tsx` (Server Component). It defines targeted `Metadata` and `SoftwareApplication` JSON-LD schema, and directly renders the existing parent client component with custom props:
-     - Example (`/pdf-to-jpg`): `<PdfToImageClient customTitle="PDF to JPG Converter" customDescription="..." customHowToUse={...} customFaqs={...} />`
+     - Example (`/pdf-to-jpg`): `<PdfToImageClient defaultFormat="jpg" customTitle="PDF to JPG Converter" customDescription="..." customHowToUse={...} customFaqs={...} />`
      - Example (`/business-days-calculator`): `<DateCalculatorClient initialTab="diff" customTitle="Business Days Calculator" ... />`
-     - Example (`/compress-png`): `<ImageCompressorClient defaultFormat="png" customTitle="Compress PNG" ... />`
+     - Example (`/compress-png`): `<ImageCompressorClient initialFormat="png" customTitle="Compress PNG Online" ... />`
 
 3. **Multilingual UI String Hygiene (Zero English Leakage):**
    - Never hardcode raw English text inside shared layout components or tool UI wrappers.
@@ -302,18 +306,18 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
    - When resolving tool links and titles across languages, use `getCanonicalToolSlug(slug)` to ensure language prefixes (`/es/`, `/pt/`) are handled consistently.
 
 4. **Multi-Currency Integration Pattern:**
-   - When developing or updating financial calculators, always leverage `useCurrency()` and `<CurrencySelector />` from `@/components/CurrencySelector` and `@/lib/currency`.
+   - When developing or updating financial calculators, always leverage `useCurrency()`, `formatCurrencyValue()`, and `<CurrencySelector />` from `@/components/CurrencySelector` and `@/lib/currency`.
    - Bind currency state via:
      ```tsx
-     const { currency, setCurrency, info: currencyInfo, format: formatCurrency } = useCurrency();
+     const { currency, setCurrency, info: currencyInfo, format: formatCurrency, formatCompact, formatInput } = useCurrency();
      ```
    - Provide `<CurrencySelector value={currency} onChange={setCurrency} size="sm" />` in the inputs header.
-   - Format all output currency figures using `formatCurrency(val)` or `formatNumberWithCurrency(val, currencyInfo)`.
+   - Format output figures using `formatCurrency(val)` / `formatCompact(val)` (or `formatCurrencyValue(val, currency)`), and format numeric input strings using `formatInput(numStr)` or `formatNumberWithCurrency(numStr, currency)` (takes the `currency` code string, not `currencyInfo`).
 
 5. **Tailwind CSS v4 & Styling Pattern:**
    - This project uses Tailwind CSS v4 with CSS-first configuration in `src/app/globals.css` (`@import "tailwindcss";`).
    - Do NOT create or look for `tailwind.config.js`. Define custom utilities, `@theme` overrides, and `@custom-variant` rules directly in `src/app/globals.css`.
-   - Components use `@base-ui/react` primitives and Radix Primitives configured via `components.json` (`style: "base-nova"`).
+   - Components use `@base-ui/react` primitives configured via `components.json` (`style: "base-nova"`). No Radix UI packages are installed.
 
 6. **Slider Components Typing Pattern:**
    - When using Base UI Slider (`src/components/ui/slider.tsx`), `onValueChange` passes `number | readonly number[]`. Always handle as `(val) => setField(Array.isArray(val) ? val[0] : val)`.
@@ -328,9 +332,10 @@ Explicitly welcomes modern AI indexers alongside standard search bots while disa
 9. **Verifying Code:**
    - Always run `npx tsc --noEmit` and `npm run build` locally before pushing to verify TypeScript and static generation pass with 0 errors.
 
-10. **Blog Guide Quality & Integrity (`src/lib/blog-data.ts`):**
+10. **Blog Guide Quality, Metadata Mirroring & Integrity (`src/lib/blog-data.ts` & `src/lib/blog-meta.ts`):**
     - Ensure zero boilerplate leakage: never paste foreign UI widgets (e.g., image-compression HTML or file dropzones) into financial or developer articles.
     - Ensure all mathematical equations use double backslashes (`\\frac{...}{...}`) in template strings.
+    - Whenever adding or updating posts in `src/lib/blog-data.ts`, **ALWAYS** mirror the lightweight metadata entry (`slug`, `title`, `excerpt`, `date`, `author`, `readTime`, `category`, using `getDynamicBlogDate()` for new batches) in `src/lib/blog-meta.ts` so `src/app/blog/[slug]/opengraph-image.tsx` stays in sync without bundling full article bodies.
     - Always run `npx tsc --noEmit` and `npm run build` locally before pushing.
 
 11. **Next.js API Route Handlers & Microservice Proxies:**
@@ -360,7 +365,7 @@ Specialized skills are available in `.agents/skills/` to assist with development
 
 | Skill | Purpose | Key Commands / Files |
 | :--- | :--- | :--- |
-| `theutilify-dev` | Step-by-step developer runbooks (14 operational procedures) | `.agents/skills/theutilify-dev/SKILL.md` |
+| `theutilify-dev` | Step-by-step developer runbooks (14 operational procedures) | `.agents/skills/theutilify-dev/SKILL.md` (mirrored in `.claude/skills/theutilify-dev/SKILL.md`) |
 | `ui-styling` | Base UI / shadcn/ui components with Tailwind CSS v4 | `.agents/skills/ui-styling/SKILL.md` |
 | `ui-ux-pro-max` | UX reasoning, styles, palettes, and design system search | `python .agents/skills/ui-ux-pro-max/scripts/search.py "<query>"` |
 | `brand` | Brand identity extraction and token synchronization | `node .agents/skills/brand/scripts/inject-brand-context.cjs` |
@@ -379,8 +384,8 @@ Specialized skills are available in `.agents/skills/` to assist with development
 npm run dev               # Start Next.js App Router dev server with Turbopack (http://localhost:3000)
 npx tsc --noEmit          # Verify TypeScript static types (must pass with 0 errors)
 npm run lint              # Run ESLint across Next.js codebase
-npm run build             # Build production bundle (pre-renders 227 routes + auto-pings 212 URLs)
-npm run ping              # Submit all 212 platform URLs to IndexNow (Bing/Yandex) and search engines
+npm run build             # Build production bundle (pre-renders static routes + runs postbuild ping for all sitemap URLs, currently 230)
+npm run ping              # Submit all platform URLs (currently 230) to IndexNow (Central, Bing, Yandex) and sitemap pings
 npm run indexnow          # Alias for npm run ping (submits to IndexNow protocol)
 
 # Backend Development & Microservices

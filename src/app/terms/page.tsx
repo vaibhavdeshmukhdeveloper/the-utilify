@@ -5,6 +5,9 @@ import { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Terms of Service - Utilify",
   description: "Read our terms of service. Simple, fair, and open guidelines for using the free Utilify tools platform.",
+  alternates: {
+    canonical: "/terms",
+  },
 };
 
 export default function TermsPage() {

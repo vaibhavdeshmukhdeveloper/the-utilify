@@ -237,7 +237,13 @@ export function RatingWidget({ toolSlug, toolTitle }: RatingWidgetProps) {
                   onMouseLeave={() => setHoveredRating(null)}
                   disabled={isSubmitting}
                   className="p-1 rounded-xl hover:scale-125 transition-transform duration-150 focus:outline-none focus:ring-2 focus:ring-primary/40 group cursor-pointer disabled:opacity-50"
-                  aria-label={`Rate ${star} out of 5 stars`}
+                  aria-label={
+                    currentLang === "es"
+                      ? `Calificar con ${star} de 5 estrellas`
+                      : currentLang === "pt"
+                      ? `Avaliar com ${star} de 5 estrelas`
+                      : `Rate ${star} out of 5 stars`
+                  }
                 >
                   <Star
                     className={`h-7 w-7 transition-colors duration-150 ${

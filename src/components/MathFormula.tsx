@@ -15,6 +15,8 @@ let katexInstance: any = null;
 export function MathFormula({ formula, displayMode = true, className }: MathFormulaProps) {
   const sanitizedFormula = (formula || "")
     .replace(/\x0c/g, "\\f")
+    .replace(/\x08/g, "\\b")
+    .replace(/\r(?=[a-zA-Z])/g, "\\r")
     .replace(/\t(?=[a-zA-Z])/g, "\\t")
     .replace(/\\\\([a-zA-Z]+)/g, "\\$1");
   const [renderedHtml, setRenderedHtml] = useState<string | null>(() => {
@@ -66,7 +68,7 @@ export function MathFormula({ formula, displayMode = true, className }: MathForm
     return () => {
       isCancelled = true;
     };
-  }, [formula, displayMode]);
+  }, [sanitizedFormula, displayMode]);
 
   if (renderedHtml) {
     return (

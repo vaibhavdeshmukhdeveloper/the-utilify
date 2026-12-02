@@ -164,11 +164,12 @@ export function formatCurrencyValue(
   currencyCode: string = "USD",
   options?: { maximumFractionDigits?: number; showSymbol?: boolean }
 ): string {
-  const isNeg = val < 0;
   const abs = Math.abs(val);
   const maxDigits = options?.maximumFractionDigits ?? 0;
   const showSymbol = options?.showSymbol ?? true;
   const info = getCurrencyInfo(currencyCode);
+  const effectiveRounded = maxDigits > 0 ? Number(abs.toFixed(maxDigits)) : Math.round(abs);
+  const isNeg = val < 0 && effectiveRounded > 0;
 
   let numFormatted = "";
   if (info.code === "INR") {
@@ -203,10 +204,10 @@ export function formatCurrencyValue(
  * - International: $15.5K, $25.0M, $1.50B
  */
 export function formatCompactCurrency(val: number, currencyCode: string = "USD"): string {
-  const isNeg = val < 0;
   const abs = Math.abs(val);
   const info = getCurrencyInfo(currencyCode);
   const symbol = info.symbol;
+  const isNeg = val < 0 && abs >= 0.5;
 
   let formatted = "";
   if (info.code === "INR") {

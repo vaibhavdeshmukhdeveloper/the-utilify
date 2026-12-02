@@ -112,16 +112,40 @@ export default function UnitConverterClient({
         const from = params.get("from");
         const to = params.get("to");
 
-        if (cat && Object.keys(unitsConfig).includes(cat)) {
-          setCategory(cat as UnitType);
+        let resolvedCat: UnitType | null =
+          cat && Object.keys(unitsConfig).includes(cat) ? (cat as UnitType) : null;
+
+        if (!resolvedCat && (from || to)) {
+          for (const [key, cfg] of Object.entries(unitsConfig) as [UnitType, (typeof unitsConfig)[UnitType]][]) {
+            const hasFrom = from ? cfg.list.some((u) => u.value === from) : true;
+            const hasTo = to ? cfg.list.some((u) => u.value === to) : true;
+            if (hasFrom && hasTo) {
+              resolvedCat = key;
+              break;
+            }
+          }
+          if (!resolvedCat && from) {
+            for (const [key, cfg] of Object.entries(unitsConfig) as [UnitType, (typeof unitsConfig)[UnitType]][]) {
+              if (cfg.list.some((u) => u.value === from)) {
+                resolvedCat = key;
+                break;
+              }
+            }
+          }
+        }
+
+        const activeCat: UnitType = resolvedCat || "length";
+        if (resolvedCat) {
+          setCategory(resolvedCat);
         }
         if (val && !isNaN(Number(val))) {
           setInputValue(val);
         }
-        if (from) {
+        const catUnits = unitsConfig[activeCat].list;
+        if (from && catUnits.some((u) => u.value === from)) {
           setFromUnit(from);
         }
-        if (to) {
+        if (to && catUnits.some((u) => u.value === to)) {
           setToUnit(to);
         }
       }
@@ -191,9 +215,11 @@ export default function UnitConverterClient({
 
     const formatNumber = (num: number): string => {
       if (num === 0) return "0";
-      // Snap floating point epsilon noise (e.g., 0.9999999999999998 -> 1)
+      // Snap floating point epsilon noise around non-zero integers (e.g., 0.9999999999999998 -> 1)
+      // without erasing valid tiny conversions (e.g., 1e-12).
+      if (Math.abs(num) < 1e-15) return "0";
       const rounded = Math.round(num);
-      if (Math.abs(num - rounded) < 1e-11) return rounded.toString();
+      if (rounded !== 0 && Math.abs(num - rounded) < 1e-11) return rounded.toString();
       if (num % 1 === 0) return num.toString();
       if (Math.abs(num) < 0.000001 || Math.abs(num) >= 1e10) {
         return Number(num.toPrecision(6)).toString();
@@ -392,7 +418,8 @@ export default function UnitConverterClient({
               size="sm"
               className="w-full rounded-xl border-2 font-bold h-10 text-primary border-primary/30 hover:bg-primary/5"
             >
-              <Share2 className="h-4 w-4 mr-2" /> Share Conversion Link
+              <Share2 className="h-4 w-4 mr-2" />{" "}
+              {lang === "es" ? "Compartir enlace de conversión" : lang === "pt" ? "Compartilhar link de conversão" : "Share Conversion Link"}
             </Button>
           </Card>
         </div>
@@ -400,8 +427,16 @@ export default function UnitConverterClient({
         {/* Right Column: All Conversion Mappings (Sticky) */}
         <div className="lg:col-span-7 lg:sticky lg:top-4 space-y-3 scroll-mt-24">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-black text-muted-foreground uppercase tracking-wider">All {category} Conversions for {inputValue || "1"} {fromUnit}</h3>
-            <span className="text-[11px] font-mono text-muted-foreground">{allConversions.length} units</span>
+            <h3 className="text-xs font-black text-muted-foreground uppercase tracking-wider">
+              {lang === "es"
+                ? `Todas las conversiones de ${category} para ${inputValue || "1"} ${fromUnit}`
+                : lang === "pt"
+                ? `Todas as conversões de ${category} para ${inputValue || "1"} ${fromUnit}`
+                : `All ${category} Conversions for ${inputValue || "1"} ${fromUnit}`}
+            </h3>
+            <span className="text-[11px] font-mono text-muted-foreground">
+              {allConversions.length} {lang === "es" ? "unidades" : lang === "pt" ? "unidades" : "units"}
+            </span>
           </div>
 
           <Card className="overflow-hidden border-2 rounded-2xl shadow-xs bg-card">
@@ -409,8 +444,12 @@ export default function UnitConverterClient({
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur-xs">
                   <tr className="border-b">
-                    <th className="py-2.5 px-4 text-xs font-black uppercase text-muted-foreground tracking-wider">Target Unit</th>
-                    <th className="py-2.5 px-4 text-xs font-black uppercase text-muted-foreground tracking-wider text-right">Value</th>
+                    <th className="py-2.5 px-4 text-xs font-black uppercase text-muted-foreground tracking-wider">
+                      {lang === "es" ? "Unidad Destino" : lang === "pt" ? "Unidade Destino" : "Target Unit"}
+                    </th>
+                    <th className="py-2.5 px-4 text-xs font-black uppercase text-muted-foreground tracking-wider text-right">
+                      {lang === "es" ? "Valor" : lang === "pt" ? "Valor" : "Value"}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

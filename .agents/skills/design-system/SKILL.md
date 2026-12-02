@@ -114,12 +114,14 @@ Brand-compliant presentations using design tokens + Chart.js + contextual decisi
 
 ### Source of Truth
 
+> **Note:** In The Utilify, active application tokens live in `src/app/globals.css` and `docs/brand-guidelines.md`. The `assets/` paths below apply only when generating standalone slide decks.
+
 | File | Purpose |
 |------|---------|
 | `docs/brand-guidelines.md` | Brand identity, voice, colors |
-| `assets/design-tokens.json` | Token definitions (primitive→semantic→component) |
-| `assets/design-tokens.css` | CSS variables (import in slides) |
-| `assets/css/slide-animations.css` | CSS animation library |
+| `assets/design-tokens.json` | Optional slide token definitions (generated via `sync-brand-to-tokens.cjs`) |
+| `assets/design-tokens.css` | Optional slide CSS variables (generated via `sync-brand-to-tokens.cjs`) |
+| `assets/css/slide-animations.css` | Optional slide animation library (not tracked in repo) |
 
 ### Slide Search (BM25)
 
@@ -225,9 +227,9 @@ color: #FF6B6B;
 font-family: 'Space Grotesk';
 ```
 
-### Reference Implementation
+### Reference Implementation (Optional Slide Template Example)
 
-Working example with all features:
+Example path convention (not present in this repository):
 ```
 assets/designs/slides/claudekit-pitch-251223.html
 ```

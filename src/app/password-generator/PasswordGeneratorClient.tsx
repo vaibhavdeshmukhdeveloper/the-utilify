@@ -19,6 +19,33 @@ export interface PasswordGeneratorClientProps {
   lang?: string;
 }
 
+function getActiveCharSets(opts: {
+  includeLower: boolean;
+  includeUpper: boolean;
+  includeNumbers: boolean;
+  includeSymbols: boolean;
+  excludeSimilar: boolean;
+}): string[] {
+  const sets: string[] = [];
+  if (opts.includeLower) {
+    const s = opts.excludeSimilar ? "abcdefghjkmnpqrstuvwxyz" : "abcdefghijklmnopqrstuvwxyz";
+    if (s) sets.push(s);
+  }
+  if (opts.includeUpper) {
+    const s = opts.excludeSimilar ? "ABCDEFGHJKLMNPQRSTUVWXYZ" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    if (s) sets.push(s);
+  }
+  if (opts.includeNumbers) {
+    const s = opts.excludeSimilar ? "23456789" : "0123456789";
+    if (s) sets.push(s);
+  }
+  if (opts.includeSymbols) {
+    const s = opts.excludeSimilar ? "!@#$%^&*()_+-=[]{}:,.<>?" : "!@#$%^&*()_+-=[]{}|;':\",./<>?";
+    if (s) sets.push(s);
+  }
+  return sets;
+}
+
 export default function PasswordGeneratorClient({
   customTitle,
   customDescription,
@@ -50,7 +77,10 @@ export default function PasswordGeneratorClient({
         const symbols = params.get("symbols") || params.get("sym");
         const similar = params.get("excludeSimilar");
 
-        if (l && !isNaN(Number(l))) setLength(Math.max(4, Math.min(64, Number(l))));
+        const parsedLen = Number(l);
+        if (l && Number.isFinite(parsedLen)) {
+          setLength(Math.max(4, Math.min(64, Math.round(parsedLen))));
+        }
         if (upper !== null) setIncludeUpper(upper === "true" || upper === "1");
         if (lower !== null) setIncludeLower(lower === "true" || lower === "1");
         if (numbers !== null) setIncludeNumbers(numbers === "true" || numbers === "1");
@@ -63,23 +93,13 @@ export default function PasswordGeneratorClient({
   }, []);
 
   const generatePassword = useCallback(() => {
-    const sets: string[] = [];
-    if (includeLower) {
-      const s = excludeSimilar ? "abcdefghjkmnpqrstuvwxyz" : "abcdefghijklmnopqrstuvwxyz";
-      if (s) sets.push(s);
-    }
-    if (includeUpper) {
-      const s = excludeSimilar ? "ABCDEFGHJKLMNPQRSTUVWXYZ" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-      if (s) sets.push(s);
-    }
-    if (includeNumbers) {
-      const s = excludeSimilar ? "23456789" : "0123456789";
-      if (s) sets.push(s);
-    }
-    if (includeSymbols) {
-      const s = excludeSimilar ? "!@#$%^&*()_+-=[]{}:,.<>?" : "!@#$%^&*()_+-=[]{}|;':\",./<>?";
-      if (s) sets.push(s);
-    }
+    const sets = getActiveCharSets({
+      includeLower,
+      includeUpper,
+      includeNumbers,
+      includeSymbols,
+      excludeSimilar,
+    });
 
     const charset = sets.join("");
     if (!charset || sets.length === 0) {
@@ -142,23 +162,22 @@ export default function PasswordGeneratorClient({
   // Calculate strength based on length & active charsets
   useEffect(() => {
     if (!password) return;
-    
-    let poolCharset = "";
-    if (includeLower) poolCharset += "abcdefghijklmnopqrstuvwxyz";
-    if (includeUpper) poolCharset += "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    if (includeNumbers) poolCharset += "0123456789";
-    if (includeSymbols) poolCharset += "!@#$%^&*()_+-=[]{}|;':\",./<>?";
-    if (excludeSimilar) {
-      poolCharset = poolCharset.replace(/[il1I|o0O]/g, "");
-    }
+
+    const poolCharset = getActiveCharSets({
+      includeLower,
+      includeUpper,
+      includeNumbers,
+      includeSymbols,
+      excludeSimilar,
+    }).join("");
 
     const poolSize = poolCharset.length;
-    const entropy = length * Math.log2(Math.max(poolSize, 2));
+    const entropy = poolSize > 0 ? password.length * Math.log2(poolSize) : 0;
 
     let label = "Very Weak";
     let color = "text-red-500";
     let bg = "bg-red-500";
-    let percent = 15;
+    let percent = poolSize > 0 ? 15 : 0;
 
     if (entropy >= 80) {
       label = "Very Strong";

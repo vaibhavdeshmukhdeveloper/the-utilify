@@ -87,8 +87,8 @@ export function DonutChart({
   const absReturns = Math.abs(returns);
   const totalMagnitude = absInvested + absReturns;
 
-  const investedPct = totalMagnitude > 0 ? (absInvested / totalMagnitude) * 100 : 50;
-  const returnsPct = totalMagnitude > 0 ? (absReturns / totalMagnitude) * 100 : 50;
+  const investedPct = totalMagnitude > 0 ? (absInvested / totalMagnitude) * 100 : 0;
+  const returnsPct = totalMagnitude > 0 ? (absReturns / totalMagnitude) * 100 : 0;
 
   const netTotal = invested + returns;
   const isReturnsNegative = returns < 0;
@@ -253,6 +253,9 @@ export function GrowthChart({
 
   const totalYears = breakdown.length;
   const projectionDuration = breakdown[breakdown.length - 1]?.year ?? totalYears;
+  const finalPoint = breakdown[breakdown.length - 1];
+  const isFinalLoss = finalPoint.balance < finalPoint.principal;
+  const balanceStrokeColor = isFinalLoss ? "#ef4444" : "#22c55e";
 
   // Find min and max across all breakdown data points (principal and balance)
   let rawMin = 0;
@@ -279,7 +282,10 @@ export function GrowthChart({
   // Add 5% padding to top/bottom bounds so points don't touch strict canvas edges
   const marginRatio = 0.05;
   const rawRange = rawMax - rawMin;
-  const minVal = rawMin - rawRange * marginRatio;
+  const minVal =
+    rawMin >= 0
+      ? Math.max(0, rawMin - rawRange * marginRatio)
+      : rawMin - rawRange * marginRatio;
   const maxVal = rawMax + rawRange * marginRatio;
   const range = maxVal - minVal || 1;
 
@@ -296,7 +302,10 @@ export function GrowthChart({
 
   // Convert year statistics to SVG coordinates safely bounded within chart box
   const getCoordinates = (index: number, val: number) => {
-    const x = paddingLeft + (index / (totalYears > 1 ? totalYears - 1 : 1)) * chartWidth;
+    const x =
+      totalYears === 1
+        ? paddingLeft + chartWidth / 2
+        : paddingLeft + (index / (totalYears - 1)) * chartWidth;
     const normalizedVal = (val - minVal) / range;
     const rawY = paddingTop + chartHeight - normalizedVal * chartHeight;
     const y = Math.min(Math.max(rawY, paddingTop), paddingTop + chartHeight);
@@ -387,8 +396,8 @@ export function GrowthChart({
           {/* Gradient definitions */}
           <defs>
             <linearGradient id="balGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#22c55e" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#22c55e" stopOpacity="0.0" />
+              <stop offset="0%" stopColor={balanceStrokeColor} stopOpacity="0.25" />
+              <stop offset="100%" stopColor={balanceStrokeColor} stopOpacity="0.0" />
             </linearGradient>
             <linearGradient id="prinGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.25" />
@@ -479,13 +488,25 @@ export function GrowthChart({
               <path
                 d={balancePoints}
                 fill="none"
-                stroke="#22c55e"
+                stroke={balanceStrokeColor}
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </>
           )}
+
+          {/* Single-period marker points when totalYears === 1 */}
+          {totalYears === 1 && breakdown[0] && (() => {
+            const pPt = getCoordinates(0, breakdown[0].principal);
+            const bPt = getCoordinates(0, breakdown[0].balance);
+            return (
+              <>
+                <circle cx={pPt.x} cy={pPt.y} r="5" fill="var(--primary)" stroke="#fff" strokeWidth="2" />
+                <circle cx={bPt.x} cy={bPt.y} r="5" fill={balanceStrokeColor} stroke="#fff" strokeWidth="2" />
+              </>
+            );
+          })()}
 
           {/* Active tooltip marker lines */}
           {activeIdx !== null && activeBalCoord && activePrinCoord && (
@@ -521,14 +542,14 @@ export function GrowthChart({
                 cx={activeBalCoord.x}
                 cy={activeBalCoord.y}
                 r="6"
-                fill="#22c55e"
+                fill={activeData && activeData.balance < activeData.principal ? "#ef4444" : "#22c55e"}
                 className="opacity-30"
               />
               <circle
                 cx={activeBalCoord.x}
                 cy={activeBalCoord.y}
                 r="3.5"
-                fill="#22c55e"
+                fill={activeData && activeData.balance < activeData.principal ? "#ef4444" : "#22c55e"}
                 stroke="#fff"
                 strokeWidth="1.5"
               />
@@ -548,8 +569,8 @@ export function GrowthChart({
               <div className="text-sm font-bold">{formatCurrencyValue(activeData.principal, currencyCode)}</div>
             </div>
             <div>
-              <div className="text-[9px] font-black uppercase text-green-400 tracking-wider">{s.maturity}</div>
-              <div className="text-sm font-black text-green-400">{formatCurrencyValue(activeData.balance, currencyCode)}</div>
+              <div className={`text-[9px] font-black uppercase tracking-wider ${activeData.balance < activeData.principal ? "text-red-400" : "text-green-400"}`}>{s.maturity}</div>
+              <div className={`text-sm font-black ${activeData.balance < activeData.principal ? "text-red-400" : "text-green-400"}`}>{formatCurrencyValue(activeData.balance, currencyCode)}</div>
             </div>
           </div>
         )}

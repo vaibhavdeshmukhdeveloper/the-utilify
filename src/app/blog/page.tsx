@@ -1,6 +1,6 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata, parseBlogDateUtc } from "@/lib/blog-meta";
 import { BlogListingClient } from "@/components/BlogListingClient";
 import { Metadata } from "next";
 
@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 };
 
 export default function BlogListingPage() {
-  const sortedPosts = [...blogPosts].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  const sortedPosts = [...blogMetadata].sort(
+    (a, b) => parseBlogDateUtc(b.date).getTime() - parseBlogDateUtc(a.date).getTime()
   );
 
   return (

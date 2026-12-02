@@ -42,7 +42,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
 function getLuminance(r: number, g: number, b: number): number {
   const a = [r, g, b].map((v) => {
     v /= 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   });
   return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
 }
@@ -258,6 +258,8 @@ export default function ColorPaletteClient({
   // WCAG Ratio computations
   const contrastRatio = getContrastRatio(textContrastColor, bgContrastColor);
   const wcagNormalAA = contrastRatio >= 4.5;
+  const wcagNormalAAA = contrastRatio >= 7.0;
+  const wcagLargeAA = contrastRatio >= 3.0;
   const wcagLargeAAA = contrastRatio >= 4.5;
 
   const exportAsCSS = () => {
@@ -381,7 +383,7 @@ export default function ColorPaletteClient({
               // Decide text color (black or white) based on background luminance
               const rgb = hexToRgb(color.hex) || { r: 0, g: 0, b: 0 };
               const lum = getLuminance(rgb.r, rgb.g, rgb.b);
-              const textClass = lum > 0.45 ? "text-zinc-900" : "text-white";
+              const textClass = lum > 0.179 ? "text-zinc-900" : "text-white";
 
               // Get current color string format
               const getColorString = (hex: string) => {
@@ -482,7 +484,7 @@ export default function ColorPaletteClient({
               style={{ color: textContrastColor, backgroundColor: bgContrastColor }}
             >
               <div className="text-sm font-bold">Contrast Preview Sample</div>
-              <div className="text-[11px] opacity-80 mt-0.5">Ensure text readability meets AA & AAA standards</div>
+              <div className="text-[11px] mt-0.5">Ensure text readability meets AA & AAA standards</div>
             </div>
 
             {/* Results Grid */}
@@ -492,17 +494,27 @@ export default function ColorPaletteClient({
                 <span className="text-lg font-black font-mono mt-0.5 text-primary">{contrastRatio.toFixed(2)} : 1</span>
               </div>
               <div className="space-y-1.5 justify-center flex flex-col">
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-1.5">
                   <span className="text-xs">Normal Text:</span>
-                  <span className={`px-2 py-0.5 rounded font-black text-[9px] ${wcagNormalAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
-                    {wcagNormalAA ? "AA PASS" : "AA FAIL"}
-                  </span>
+                  <div className="flex gap-1">
+                    <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${wcagNormalAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
+                      {wcagNormalAA ? "AA PASS" : "AA FAIL"}
+                    </span>
+                    <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${wcagNormalAAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
+                      {wcagNormalAAA ? "AAA PASS" : "AAA FAIL"}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-1.5">
                   <span className="text-xs">Large Text:</span>
-                  <span className={`px-2 py-0.5 rounded font-black text-[9px] ${wcagLargeAAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
-                    {wcagLargeAAA ? "AAA PASS" : "AAA FAIL"}
-                  </span>
+                  <div className="flex gap-1">
+                    <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${wcagLargeAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
+                      {wcagLargeAA ? "AA PASS" : "AA FAIL"}
+                    </span>
+                    <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${wcagLargeAAA ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"}`}>
+                      {wcagLargeAAA ? "AAA PASS" : "AAA FAIL"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

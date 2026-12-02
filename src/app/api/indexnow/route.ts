@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await submitUrlsToIndexNow(urls);
-    return NextResponse.json(result, { status: result.success ? 200 : 500 });
+    return NextResponse.json(result, { status: result.success ? 200 : result.status === 400 ? 400 : 500 });
   } catch (error: any) {
     return NextResponse.json({
       error: error?.message || "Failed to process IndexNow request",

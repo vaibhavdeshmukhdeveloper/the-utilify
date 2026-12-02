@@ -8,7 +8,7 @@ import { AdBanner } from "./AdBanner";
 import { CrossPromo } from "./CrossPromo";
 import { ToolWorkflowChaining } from "./ToolWorkflowChaining";
 import { JsonLd } from "./JsonLd";
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata } from "@/lib/blog-meta";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, ArrowRight, Sparkles } from "lucide-react";
@@ -205,7 +205,7 @@ export function ToolLayout({
   const activeDetailedContent = customDetailedContent || (currentLang === "en" ? detailedContent : null);
 
   // Contextual related guides matching current tool category/topic
-  const relatedGuides = blogPosts.filter(post => {
+  const relatedGuides = blogMetadata.filter(post => {
     const postSlug = post.slug.toLowerCase();
     const tool = canonicalSlug.toLowerCase();
     if ((tool.includes("background") || tool.includes("signature") || tool.includes("white")) && (postSlug.includes("background") || postSlug.includes("signature") || postSlug.includes("product"))) return true;
@@ -228,7 +228,7 @@ export function ToolLayout({
   }).slice(0, 3);
 
   // Fallback to latest posts if no direct keyword match
-  const displayGuides = relatedGuides.length > 0 ? relatedGuides : blogPosts.slice(0, 3);
+  const displayGuides = relatedGuides.length > 0 ? relatedGuides : blogMetadata.slice(0, 3);
   const isEmbed = pathname?.startsWith("/embed");
   const [isEmbedModalOpen, setIsEmbedModalOpen] = React.useState(false);
 

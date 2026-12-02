@@ -39,10 +39,10 @@ export function HeroPlayground() {
             qrText || "https://www.theutilify.com",
             {
               width: 140,
-              margin: 1,
+              margin: 2,
               color: {
-                dark: "#6366f1",
-                light: "#00000000",
+                dark: "#18181b",
+                light: "#ffffff",
               },
             },
             (err) => {
@@ -75,11 +75,18 @@ export function HeroPlayground() {
 
   const generatePass = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+~`|}{[]:;?><,./-=";
+    const charLen = chars.length;
+    const maxUnbiased = Math.floor(0x100000000 / charLen) * charLen;
+    const buf = new Uint32Array(1);
     let res = "";
-    const arr = new Uint32Array(passLength[0]);
-    crypto.getRandomValues(arr);
     for (let i = 0; i < passLength[0]; i++) {
-      res += chars[arr[i] % chars.length];
+      while (true) {
+        crypto.getRandomValues(buf);
+        if (buf[0] < maxUnbiased) {
+          res += chars[buf[0] % charLen];
+          break;
+        }
+      }
     }
     setPassword(res);
   };
@@ -109,7 +116,12 @@ export function HeroPlayground() {
     else if (type === "lower") setTextContent(textContent.toLowerCase());
     else if (type === "title") {
       setTextContent(
-        textContent.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase())
+        textContent.replace(/\S+/g, (word) =>
+          word.replace(
+            /^([^\p{L}\p{N}]*)([\p{L}\p{N}])(.*)$/u,
+            (_, pre, first, rest) => pre + first.toLocaleUpperCase() + rest.toLocaleLowerCase()
+          )
+        )
       );
     }
     triggerConfetti();
@@ -130,7 +142,12 @@ export function HeroPlayground() {
 
   useEffect(() => {
     try {
-      setBase64Output(btoa(unescape(encodeURIComponent(base64Input))));
+      const bytes = new TextEncoder().encode(base64Input);
+      let binary = "";
+      bytes.forEach((b) => {
+        binary += String.fromCharCode(b);
+      });
+      setBase64Output(btoa(binary));
     } catch {
       setBase64Output("Encoding error");
     }
@@ -221,9 +238,9 @@ export function HeroPlayground() {
                 </Link>
               </div>
             </div>
-            <div className="sm:col-span-4 flex flex-col items-center justify-center p-4 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-inner">
+            <div className="sm:col-span-4 flex flex-col items-center justify-center p-4 rounded-2xl bg-white border border-zinc-200 dark:border-zinc-800 shadow-inner">
               <canvas ref={qrCanvasRef} className="rounded-lg" />
-              <span className="text-[10px] font-mono text-zinc-500 mt-2">Live Scannable QR</span>
+              <span className="text-[10px] font-mono text-zinc-600 mt-2">Live Scannable QR</span>
             </div>
           </div>
         )}

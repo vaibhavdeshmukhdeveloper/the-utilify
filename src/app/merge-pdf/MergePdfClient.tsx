@@ -54,17 +54,31 @@ export default function MergePdfClient({
     }
   }, [isLoading]);
 
+  useEffect(() => {
+    return () => {
+      if (result?.url && result.url.startsWith("blob:")) {
+        URL.revokeObjectURL(result.url);
+      }
+    };
+  }, [result]);
+
   const handleFileSelect = (newFiles: File[]) => {
     const formatted = newFiles.map(f => ({
       file: f,
       id: Math.random().toString(36).substring(7)
     }));
     setQueuedFiles(prev => [...prev, ...formatted]);
+    if (result?.url && result.url.startsWith("blob:")) {
+      URL.revokeObjectURL(result.url);
+    }
     setResult(null);
   };
 
   const removeFile = (id: string) => {
     setQueuedFiles(prev => prev.filter(f => f.id !== id));
+    if (result?.url && result.url.startsWith("blob:")) {
+      URL.revokeObjectURL(result.url);
+    }
     setResult(null);
   };
 
@@ -75,6 +89,9 @@ export default function MergePdfClient({
     if (targetIndex >= 0 && targetIndex < newFiles.length) {
       [newFiles[index], newFiles[targetIndex]] = [newFiles[targetIndex], newFiles[index]];
       setQueuedFiles(newFiles);
+      if (result?.url && result.url.startsWith("blob:")) {
+        URL.revokeObjectURL(result.url);
+      }
       setResult(null);
     }
   };
@@ -86,6 +103,9 @@ export default function MergePdfClient({
     }
 
     setIsLoading(true);
+    if (result?.url && result.url.startsWith("blob:")) {
+      URL.revokeObjectURL(result.url);
+    }
     setResult(null);
     
     try {

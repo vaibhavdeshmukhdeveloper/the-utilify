@@ -37,14 +37,20 @@ function saveLocalRatings() {
 
 loadLocalRatings();
 
+const TOOL_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
+
 function getBackendUrl(): string {
-  let url = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "http://localhost:8000";
+  const url = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "http://localhost:8000";
   return url.replace(/\/+$/, "");
 }
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const tool = searchParams.get("tool")?.replace(/^\//, "").split("?")[0];
+  const rawTool = searchParams.get("tool");
+  const tool = rawTool ? rawTool.replace(/^\//, "").split("?")[0].toLowerCase() : undefined;
+  if (rawTool !== null && (!tool || !TOOL_SLUG_RE.test(tool))) {
+    return NextResponse.json({ error: "Invalid tool slug" }, { status: 400 });
+  }
   const backendUrl = getBackendUrl();
 
   // Try fetching from Google Cloud Run backend first
@@ -53,6 +59,7 @@ export async function GET(request: NextRequest) {
       method: "GET",
       cache: "no-store",
       headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (backendRes.ok) {
@@ -107,12 +114,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid tool slug" }, { status: 400 });
     }
 
-    const star = parseInt(rating, 10);
-    if (isNaN(star) || star < 1 || star > 5) {
+    const star = Number(rating);
+    if (!Number.isInteger(star) || star < 1 || star > 5) {
       return NextResponse.json({ error: "Rating must be an integer between 1 and 5" }, { status: 400 });
     }
 
-    const normalizedTool = tool.replace(/^\//, "").split("?")[0];
+    const normalizedTool = tool.replace(/^\//, "").split("?")[0].toLowerCase();
+    if (!TOOL_SLUG_RE.test(normalizedTool)) {
+      return NextResponse.json({ error: "Invalid tool slug" }, { status: 400 });
+    }
     const backendUrl = getBackendUrl();
 
     // 1. Submit to FastAPI Cloud Run backend for permanent persistence
@@ -121,16 +131,20 @@ export async function POST(request: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tool: normalizedTool, rating: star }),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (backendRes.ok) {
         const data = await backendRes.json();
-        // Also update local cache
-        ratingsStore[normalizedTool] = {
-          sum: (ratingsStore[normalizedTool]?.sum || 0) + star,
-          count: (ratingsStore[normalizedTool]?.count || 0) + 1,
-        };
-        saveLocalRatings();
+        const cnt = Number(data.reviewCount) || 0;
+        const avg = Number(data.ratingValue) || 0;
+        if (cnt > 0) {
+          ratingsStore[normalizedTool] = {
+            sum: Math.round(avg * cnt),
+            count: cnt,
+          };
+          saveLocalRatings();
+        }
 
         return NextResponse.json(data);
       }

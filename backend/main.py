@@ -2,11 +2,13 @@ import os
 import io
 import re
 import json
+import socket
 import zipfile
 import asyncio
 import tempfile
 import threading
 import ipaddress
+from pathlib import Path
 from urllib.parse import quote, urlparse
 from contextlib import asynccontextmanager
 from typing import List, Optional
@@ -15,6 +17,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel
+
+MAX_IMAGE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_PDF_BYTES = 50 * 1024 * 1024    # 50 MB
+MAX_HTML_BYTES = 5 * 1024 * 1024    # 5 MB
+MAX_PDF_TO_IMAGE_PAGES = 200
+TOOL_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
+CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _sanitize_filename_stem(raw: Optional[str], fallback: str = "document") -> str:
+    base = Path((raw or "").replace("\\", "/")).name
+    stem = Path(base).stem if base else ""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", stem)[:80].strip("._")
+    return cleaned or fallback
 
 # Set custom U2NET_HOME directory inside our project to prevent ephemeral runtime downloads
 # and make it easily cacheable/bakeable in Docker.
@@ -119,16 +135,13 @@ def parse_ranges(range_str: str, max_pages: int) -> List[int]:
                 start_str, end_str = part.split("-", 1)
                 start = int(start_str.strip()) - 1
                 end = int(end_str.strip()) - 1
-                # Reject completely out-of-bounds ranges instead of clamping onto final/first page
-                if start >= max_pages or end < 0 or min(start, end) >= max_pages or max(start, end) < 0:
+                low, high = min(start, end), max(start, end)
+                # Reject completely out-of-bounds ranges after normalizing order
+                if low >= max_pages or high < 0:
                     continue
-                # Clip partial overlap bounds
-                start = max(0, min(start, max_pages - 1))
-                end = max(0, min(end, max_pages - 1))
-                if start <= end:
-                    pages.extend(range(start, end + 1))
-                else:
-                    pages.extend(range(start, end - 1, -1))
+                low = max(0, low)
+                high = min(max_pages - 1, high)
+                pages.extend(range(low, high + 1))
             except ValueError:
                 continue
         else:
@@ -169,7 +182,11 @@ async def remove_background(
     try:
         # Read uploaded image bytes
         file_bytes = await file.read()
-        
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+        if len(file_bytes) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded image exceeds the 20MB limit.")
+
         valid_models = ["isnet-general-use", "silueta", "u2net", "u2net_human_seg", "u2net_cloth_seg"]
         target_model = model if model in valid_models else "isnet-general-use"
         
@@ -184,6 +201,8 @@ async def remove_background(
                 alpha_matting=False,
                 post_process_mask=post_process
             )
+            if output_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                return output_bytes
             output_buffer = io.BytesIO()
             with Image.open(io.BytesIO(output_bytes)) as output_image:
                 output_image.save(output_buffer, format="PNG")
@@ -191,16 +210,16 @@ async def remove_background(
 
         png_bytes = await asyncio.to_thread(_process_remove_bg)
         
-        raw_filename = file.filename or "image.png"
-        filename = f"no-bg-{raw_filename}"
-        if not filename.lower().endswith(".png"):
-            filename = filename.rsplit(".", 1)[0] + ".png"
+        safe_stem = _sanitize_filename_stem(file.filename, "image")
+        filename = f"no-bg-{safe_stem}.png"
 
         return Response(
             content=png_bytes,
             media_type="image/png",
             headers={"Content-Disposition": format_content_disposition(filename)}
         )
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Background removal crash: {e}")
         raise HTTPException(status_code=500, detail=f"Background removal failed: {str(e)}")
@@ -218,6 +237,11 @@ async def pdf_to_image(
 
     try:
         pdf_bytes = await file.read()
+        if not pdf_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded PDF is empty.")
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded PDF exceeds the 50MB limit.")
+
         is_jpg = (format or "png").strip().lower() in ("jpg", "jpeg")
         pymupdf_fmt = "jpeg" if is_jpg else "png"
         ext = "jpg" if is_jpg else "png"
@@ -226,6 +250,13 @@ async def pdf_to_image(
             import fitz
             doc = fitz.open(stream=pdf_bytes, filetype="pdf")
             try:
+                if len(doc) == 0:
+                    raise HTTPException(status_code=400, detail="The uploaded PDF contains no pages.")
+                if len(doc) > MAX_PDF_TO_IMAGE_PAGES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"PDF exceeds the {MAX_PDF_TO_IMAGE_PAGES}-page conversion limit."
+                    )
                 zip_buffer = io.BytesIO()
                 with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
                     for page_num in range(len(doc)):
@@ -245,6 +276,8 @@ async def pdf_to_image(
             media_type="application/zip",
             headers={"Content-Disposition": format_content_disposition("images.zip")}
         )
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"PDF to Image crash: {e}")
         raise HTTPException(status_code=500, detail=f"PDF to image conversion failed: {str(e)}")
@@ -265,8 +298,12 @@ async def split_pdf(
 
     try:
         pdf_bytes = await file.read()
-        raw_filename = file.filename or "document.pdf"
-        base_name = os.path.splitext(raw_filename)[0]
+        if not pdf_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded PDF is empty.")
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded PDF exceeds the 50MB limit.")
+
+        base_name = _sanitize_filename_stem(file.filename, "document")
 
         def _process_split_pdf():
             import fitz
@@ -311,7 +348,7 @@ async def split_pdf(
                     return (
                         output_buffer.getvalue(),
                         "application/pdf",
-                        f"split-{raw_filename}",
+                        f"split-{base_name}.pdf",
                     )
                 finally:
                     dest_doc.close()
@@ -344,8 +381,13 @@ async def merge_pdf(files: List[UploadFile] = File(...)):
 
     try:
         file_payloads = []
+        total_bytes = 0
         for file in files:
-            file_payloads.append(await file.read())
+            payload = await file.read()
+            total_bytes += len(payload)
+            if total_bytes > MAX_PDF_BYTES:
+                raise HTTPException(status_code=413, detail="Total uploaded PDF size exceeds the 50MB limit.")
+            file_payloads.append(payload)
 
         def _process_merge_pdf() -> bytes:
             import fitz
@@ -369,6 +411,8 @@ async def merge_pdf(files: List[UploadFile] = File(...)):
             media_type="application/pdf",
             headers={"Content-Disposition": format_content_disposition("merged.pdf")}
         )
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Merge PDF crash: {e}")
         raise HTTPException(status_code=500, detail=f"PDF merging failed: {str(e)}")
@@ -376,9 +420,40 @@ async def merge_pdf(files: List[UploadFile] = File(...)):
 class HtmlRequest(BaseModel):
     html: str
 
+def _is_blocked_ip(ip_obj: ipaddress._BaseAddress) -> bool:
+    if (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    ):
+        return True
+    if isinstance(ip_obj, ipaddress.IPv4Address):
+        return ip_obj in CGNAT_NETWORK
+    mapped = getattr(ip_obj, "ipv4_mapped", None)
+    if mapped is not None:
+        return _is_blocked_ip(mapped)
+    return False
+
+
+def _parse_ip_literal(host: str) -> Optional[ipaddress._BaseAddress]:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    # Catch alternate IPv4 notations such as decimal (2130706433), hex (0x7f000001), or short (127.1)
+    try:
+        packed = socket.inet_aton(host)
+        return ipaddress.IPv4Address(packed)
+    except OSError:
+        return None
+
+
 def _is_blocked_url(url: str, resource_type: str = "", is_navigation: bool = False) -> bool:
     """
-    Blocks SSRF, local file access, data: frame navigations, and cloud metadata endpoints.
+    Blocks SSRF, local file access, unsafe data: URIs, and cloud metadata/private endpoints.
     """
     if not url:
         return True
@@ -386,45 +461,59 @@ def _is_blocked_url(url: str, resource_type: str = "", is_navigation: bool = Fal
     if lower_url.startswith("about:blank"):
         return False
     if lower_url.startswith("data:"):
-        if is_navigation or resource_type in ("document", "iframe", "sub_frame", "frame"):
+        if is_navigation or resource_type in ("document", "iframe", "sub_frame", "frame", "script"):
             return True
-        return False
+        if lower_url.startswith("data:image/"):
+            return lower_url.startswith("data:image/svg")
+        return not (lower_url.startswith("data:font/") or lower_url.startswith("data:application/font"))
     if not (lower_url.startswith("http://") or lower_url.startswith("https://")):
         return True
 
     try:
         parsed = urlparse(lower_url)
-        host = (parsed.hostname or "").strip("[]").lower()
+        host = (parsed.hostname or "").strip("[]").rstrip(".").lower()
         if not host:
             return True
         if host in (
             "localhost",
             "metadata.google.internal",
             "metadata",
-            "169.254.169.254",
             "0.0.0.0",
             "127.0.0.1",
+            "169.254.169.254",
             "::1",
             "::",
-        ) or host.endswith(".internal") or host.endswith(".local"):
+        ) or host.endswith(".internal") or host.endswith(".local") or host.endswith(".localhost"):
             return True
-        try:
-            ip = ipaddress.ip_address(host)
-            if (
-                ip.is_private
-                or ip.is_loopback
-                or ip.is_link_local
-                or ip.is_multicast
-                or ip.is_reserved
-                or ip.is_unspecified
-            ):
-                return True
-        except ValueError:
-            pass
+        ip_obj = _parse_ip_literal(host)
+        if ip_obj is not None:
+            return _is_blocked_ip(ip_obj)
     except Exception:
         return True
 
     return False
+
+
+async def _is_blocked_url_with_dns(url: str, resource_type: str = "", is_navigation: bool = False) -> bool:
+    if _is_blocked_url(url, resource_type, is_navigation):
+        return True
+    lower_url = url.strip().lower()
+    if not (lower_url.startswith("http://") or lower_url.startswith("https://")):
+        return False
+    parsed = urlparse(lower_url)
+    host = (parsed.hostname or "").strip("[]").rstrip(".").lower()
+    if _parse_ip_literal(host) is not None:
+        return False
+    try:
+        infos = await asyncio.to_thread(socket.getaddrinfo, host, None, 0, socket.SOCK_STREAM)
+        for info in infos:
+            addr = info[4][0].split("%")[0]
+            ip_obj = _parse_ip_literal(addr)
+            if ip_obj is None or _is_blocked_ip(ip_obj):
+                return True
+        return len(infos) == 0
+    except Exception:
+        return True
 
 @app.post("/pdf/html-to-pdf")
 async def html_to_pdf(request: HtmlRequest):
@@ -432,6 +521,11 @@ async def html_to_pdf(request: HtmlRequest):
     Converts compiled HTML with styles directly to a PDF in-memory.
     Uses headless Playwright Chromium for 100% pixel-perfect browser-level rendering.
     """
+    if not request.html or not request.html.strip():
+        raise HTTPException(status_code=400, detail="HTML content cannot be empty.")
+    if len(request.html.encode("utf-8")) > MAX_HTML_BYTES:
+        raise HTTPException(status_code=413, detail="HTML payload exceeds the 5MB limit.")
+
     try:
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
@@ -440,12 +534,13 @@ async def html_to_pdf(request: HtmlRequest):
                 headless=True,
                 args=["--no-sandbox", "--disable-setuid-sandbox"]
             )
+            context = await browser.new_context(java_script_enabled=False)
             try:
-                page = await browser.new_page()
+                page = await context.new_page()
 
                 async def _intercept_route(route):
                     req = route.request
-                    if _is_blocked_url(req.url, req.resource_type, req.is_navigation_request()):
+                    if await _is_blocked_url_with_dns(req.url, req.resource_type, req.is_navigation_request()):
                         await route.abort("accessdenied")
                     else:
                         await route.continue_()
@@ -453,15 +548,19 @@ async def html_to_pdf(request: HtmlRequest):
                 await page.route("**/*", _intercept_route)
                 
                 # Load the styled HTML content and wait for it to be parsed completely
-                await page.set_content(request.html, wait_until="networkidle")
+                await page.set_content(request.html, wait_until="networkidle", timeout=30000)
                 
                 # Print to A4 PDF with exact 1cm margins matching Puppeteer style
-                pdf_bytes = await page.pdf(
-                    format="A4",
-                    print_background=True,
-                    margin={"top": "1cm", "right": "1cm", "bottom": "1cm", "left": "1cm"}
+                pdf_bytes = await asyncio.wait_for(
+                    page.pdf(
+                        format="A4",
+                        print_background=True,
+                        margin={"top": "1cm", "right": "1cm", "bottom": "1cm", "left": "1cm"}
+                    ),
+                    timeout=30.0
                 )
             finally:
+                await context.close()
                 await browser.close()
             
         return Response(
@@ -503,9 +602,40 @@ except Exception as e:
 
 RATINGS_FILE = _resolve_ratings_file()
 ratings_db = {}
+ratings_lock = threading.Lock()
+
+
+def _validate_tool_slug(tool: str) -> str:
+    normalized = (tool or "").strip("/").split("?")[0].lower()
+    if not TOOL_SLUG_RE.match(normalized):
+        raise HTTPException(status_code=400, detail="Invalid tool slug.")
+    return normalized
+
+
+def _load_local_ratings_unlocked():
+    global ratings_db
+    try:
+        if os.path.exists(RATINGS_FILE):
+            with open(RATINGS_FILE, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+                if content:
+                    parsed = json.loads(content)
+                    if isinstance(parsed, dict):
+                        ratings_db.clear()
+                        ratings_db.update(parsed)
+    except Exception as e:
+        print(f"Failed to load ratings from {RATINGS_FILE}: {e}")
+
+
+def _save_local_ratings_unlocked():
+    try:
+        with open(RATINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(ratings_db, f, indent=2)
+    except Exception as e:
+        print(f"Failed to save ratings to {RATINGS_FILE}: {e}")
+
 
 def load_ratings():
-    global ratings_db
     # 1. Try fetching persistent authentic ratings from Google Cloud Firestore
     if firestore_db is not None:
         try:
@@ -517,76 +647,122 @@ def load_ratings():
                     "sum": int(data.get("sum", 0)),
                     "count": int(data.get("count", 0)),
                 }
-            ratings_db.update(loaded)
+            with ratings_lock:
+                ratings_db.update(loaded)
             return
         except Exception as e:
             print(f"Failed to fetch ratings from Firestore: {e}")
 
     # 2. Fallback to local cache file if Firestore is unavailable
-    try:
-        if os.path.exists(RATINGS_FILE):
-            with open(RATINGS_FILE, "r", encoding="utf-8") as f:
-                content = f.read().strip()
-                if content:
-                    ratings_db = json.loads(content)
-    except Exception as e:
-        print(f"Failed to load ratings from {RATINGS_FILE}: {e}")
+    with ratings_lock:
+        _load_local_ratings_unlocked()
+
 
 def save_ratings():
-    try:
-        with open(RATINGS_FILE, "w", encoding="utf-8") as f:
-            json.dump(ratings_db, f, indent=2)
-    except Exception as e:
-        print(f"Failed to save ratings to {RATINGS_FILE}: {e}")
+    with ratings_lock:
+        _save_local_ratings_unlocked()
+
 
 load_ratings()
 
+
+def _get_single_rating_sync(normalized: str):
+    if firestore_db is not None:
+        try:
+            doc = firestore_db.collection("ratings").document(normalized).get()
+            if doc.exists:
+                data = doc.to_dict() or {}
+                cnt = int(data.get("count", 0))
+                total_sum = int(data.get("sum", 0))
+                val = round(total_sum / cnt, 1) if cnt > 0 else 0.0
+                with ratings_lock:
+                    ratings_db[normalized] = {"sum": total_sum, "count": cnt}
+                return {"tool": normalized, "ratingValue": val, "reviewCount": cnt}
+            return {"tool": normalized, "ratingValue": 0.0, "reviewCount": 0}
+        except Exception as e:
+            print(f"Firestore single-tool query error: {e}")
+
+    with ratings_lock:
+        _load_local_ratings_unlocked()
+        data = dict(ratings_db.get(normalized, {"sum": 0, "count": 0}))
+    cnt = int(data.get("count", 0))
+    total_sum = int(data.get("sum", 0))
+    val = round(total_sum / cnt, 1) if cnt > 0 else 0.0
+    return {"tool": normalized, "ratingValue": val, "reviewCount": cnt}
+
+
+def _get_all_ratings_sync():
+    load_ratings()
+    with ratings_lock:
+        snapshot = {k: dict(v) for k, v in ratings_db.items()}
+    summary = {}
+    for k, v in snapshot.items():
+        cnt = int(v.get("count", 0))
+        total_sum = int(v.get("sum", 0))
+        summary[k] = {
+            "ratingValue": round(total_sum / cnt, 1) if cnt > 0 else 0.0,
+            "reviewCount": cnt,
+        }
+    return summary
+
+
+def _submit_rating_sync(normalized: str, rating: int):
+    # 1. Permanently record genuine rating in Google Cloud Firestore using atomic increments
+    if firestore_db is not None:
+        try:
+            from google.cloud import firestore
+            doc_ref = firestore_db.collection("ratings").document(normalized)
+            doc_ref.set({
+                "sum": firestore.Increment(rating),
+                "count": firestore.Increment(1),
+                "last_updated": firestore.SERVER_TIMESTAMP,
+            }, merge=True)
+            doc = doc_ref.get()
+            data = (doc.to_dict() or {}) if doc.exists else {}
+            cnt = int(data.get("count", 1))
+            total_sum = int(data.get("sum", rating))
+            val = round(total_sum / cnt, 1) if cnt > 0 else 0.0
+            with ratings_lock:
+                ratings_db[normalized] = {"sum": total_sum, "count": cnt}
+                _save_local_ratings_unlocked()
+            return {
+                "success": True,
+                "tool": normalized,
+                "ratingValue": val,
+                "reviewCount": cnt,
+            }
+        except Exception as e:
+            print(f"Failed to persist rating to Firestore: {e}")
+
+    # 2. Local fallback storage (only when Firestore is unavailable or failed)
+    with ratings_lock:
+        _load_local_ratings_unlocked()
+        if normalized not in ratings_db:
+            ratings_db[normalized] = {"sum": 0, "count": 0}
+        ratings_db[normalized]["sum"] = int(ratings_db[normalized].get("sum", 0)) + rating
+        ratings_db[normalized]["count"] = int(ratings_db[normalized].get("count", 0)) + 1
+        _save_local_ratings_unlocked()
+        data = dict(ratings_db[normalized])
+    cnt = int(data["count"])
+    val = round(int(data["sum"]) / cnt, 1) if cnt > 0 else 0.0
+    return {
+        "success": True,
+        "tool": normalized,
+        "ratingValue": val,
+        "reviewCount": cnt,
+    }
+
+
 @app.get("/api/ratings")
-async def get_ratings(tool: str = None):
+async def get_ratings(tool: Optional[str] = None):
     """
     Returns authentic community ratings for a specific tool or all tools.
     """
-    if tool:
-        normalized = tool.strip("/").split("?")[0]
-        # Query Firestore directly for real-time accuracy if available
-        if firestore_db is not None:
-            try:
-                doc = firestore_db.collection("ratings").document(normalized).get()
-                if doc.exists:
-                    data = doc.to_dict() or {}
-                    cnt = int(data.get("count", 0))
-                    val = round(data.get("sum", 0) / cnt, 1) if cnt > 0 else 0.0
-                    return {
-                        "tool": normalized,
-                        "ratingValue": val,
-                        "reviewCount": cnt
-                    }
-                else:
-                    return {
-                        "tool": normalized,
-                        "ratingValue": 0.0,
-                        "reviewCount": 0
-                    }
-            except Exception as e:
-                print(f"Firestore single-tool query error: {e}")
+    if tool is not None:
+        normalized = _validate_tool_slug(tool)
+        return await asyncio.to_thread(_get_single_rating_sync, normalized)
+    return await asyncio.to_thread(_get_all_ratings_sync)
 
-        load_ratings()
-        data = ratings_db.get(normalized, {"sum": 0, "count": 0})
-        val = round(data["sum"] / data["count"], 1) if data["count"] > 0 else 0.0
-        return {
-            "tool": normalized,
-            "ratingValue": val,
-            "reviewCount": data["count"]
-        }
-    
-    load_ratings()
-    summary = {}
-    for k, v in ratings_db.items():
-        summary[k] = {
-            "ratingValue": round(v["sum"] / v["count"], 1) if v["count"] > 0 else 0.0,
-            "reviewCount": v["count"]
-        }
-    return summary
 
 @app.post("/api/rate")
 async def submit_rating(req: RateRequest):
@@ -595,38 +771,9 @@ async def submit_rating(req: RateRequest):
     """
     if req.rating < 1 or req.rating > 5:
         raise HTTPException(status_code=400, detail="Rating must be between 1 and 5.")
-    
-    normalized = req.tool.strip("/").split("?")[0]
 
-    # 1. Permanently record genuine rating in Google Cloud Firestore using atomic increments
-    if firestore_db is not None:
-        try:
-            from google.cloud import firestore
-            doc_ref = firestore_db.collection("ratings").document(normalized)
-            doc_ref.set({
-                "sum": firestore.Increment(req.rating),
-                "count": firestore.Increment(1),
-                "last_updated": firestore.SERVER_TIMESTAMP
-            }, merge=True)
-        except Exception as e:
-            print(f"Failed to persist rating to Firestore: {e}")
-
-    # 2. Update local in-memory fallback cache
-    load_ratings()
-    if normalized not in ratings_db:
-        ratings_db[normalized] = {"sum": 0, "count": 0}
-    ratings_db[normalized]["sum"] += req.rating
-    ratings_db[normalized]["count"] += 1
-    save_ratings()
-    
-    data = ratings_db[normalized]
-    val = round(data["sum"] / data["count"], 1)
-    return {
-        "success": True,
-        "tool": normalized,
-        "ratingValue": val,
-        "reviewCount": data["count"]
-    }
+    normalized = _validate_tool_slug(req.tool)
+    return await asyncio.to_thread(_submit_rating_sync, normalized, req.rating)
 
 if __name__ == "__main__":
     import uvicorn

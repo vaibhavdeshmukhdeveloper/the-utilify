@@ -30,15 +30,21 @@ import {
   Ruler, 
   LucideIcon 
 } from "lucide-react";
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata } from "@/lib/blog-meta";
 
 const iconMap: Record<string, LucideIcon> = {
   "/merge-pdf": FileText,
   "/split-pdf": Layers,
   "/pdf-to-image": FileText,
+  "/pdf-to-jpg": FileText,
   "/markdown-to-pdf": FileCode,
   "/background-remover": Layers,
   "/image-compressor": ImageIcon,
+  "/compress-png": ImageIcon,
+  "/compress-jpeg": ImageIcon,
+  "/compress-webp": ImageIcon,
+  "/make-signature-transparent": Layers,
+  "/white-background-product-photos": Layers,
   "/color-palette": Palette,
   "/json-formatter": FileJson,
   "/password-generator": Key,
@@ -47,11 +53,14 @@ const iconMap: Record<string, LucideIcon> = {
   "/diff-checker": GitCompare,
   "/text-converter": Type,
   "/lorem-ipsum": AlignLeft,
+  "/px-to-rem": Type,
   "/sip-calculator": PiggyBank,
   "/investment-calculator": TrendingUp,
+  "/fire-calculator": TrendingUp,
   "/bmi-calculator": Activity,
   "/age-calculator": Hourglass,
   "/date-calculator": Calendar,
+  "/business-days-calculator": Calendar,
   "/unit-converter": Ruler,
   "/word-counter": FileText,
 };
@@ -150,17 +159,17 @@ export function CategoryHubLayout({
   } : null;
 
   // Filter contextual blogs related to category
-  const relevantBlogs = blogPosts.filter((post) => {
+  const relevantBlogs = blogMetadata.filter((post) => {
     const cat = post.category.toLowerCase();
     const slug = categorySlug.toLowerCase();
     if (slug.includes("pdf") && (cat.includes("pdf") || cat.includes("productivity") || cat.includes("security"))) return true;
     if (slug.includes("image") && (cat.includes("design") || cat.includes("image"))) return true;
-    if (slug.includes("finance") && cat.includes("finance")) return true;
+    if (slug.includes("finance") && (cat.includes("finance") || cat.includes("health"))) return true;
     if (slug.includes("developer") && (cat.includes("development") || cat.includes("productivity"))) return true;
     return false;
   }).slice(0, 3);
 
-  const displayBlogs = relevantBlogs.length > 0 ? relevantBlogs : blogPosts.slice(0, 3);
+  const displayBlogs = relevantBlogs.length > 0 ? relevantBlogs : blogMetadata.slice(0, 3);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">

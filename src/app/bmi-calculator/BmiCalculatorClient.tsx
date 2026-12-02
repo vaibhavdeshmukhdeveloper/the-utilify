@@ -106,8 +106,8 @@ export default function BmiCalculatorClient({
       healthyWeightRange = `${minKg.toFixed(1)} kg – ${maxKg.toFixed(1)} kg (${minLbs.toFixed(1)} – ${maxLbs.toFixed(1)} lbs)`;
     } else {
       const lbs = parseFloat(weightLbs);
-      const ft = parseFloat(heightFt) || 0;
-      const inch = parseFloat(heightIn) || 0;
+      const ft = heightFt.trim() ? parseFloat(heightFt) : 0;
+      const inch = heightIn.trim() ? parseFloat(heightIn) : 0;
       const totalInches = ft * 12 + inch;
       
       if (!weightLbs.trim() || (!heightFt.trim() && !heightIn.trim())) {
@@ -115,7 +115,7 @@ export default function BmiCalculatorClient({
         return;
       }
 
-      if (isNaN(lbs) || isNaN(totalInches) || lbs <= 0 || totalInches <= 0) {
+      if (isNaN(lbs) || isNaN(ft) || isNaN(inch) || lbs <= 0 || ft < 0 || inch < 0 || totalInches <= 0) {
         setResult({
           bmi: "--",
           category: t.bmiCalculator.invalidInput || "Invalid Input",
@@ -168,7 +168,7 @@ export default function BmiCalculatorClient({
     if (resultsRef.current) {
       resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    toast.success("BMI Calculated!");
+    toast.success(lang === "es" ? "¡IMC calculado!" : lang === "pt" ? "IMC calculado!" : "BMI Calculated!");
   };
 
   const handleUnitSystemChange = (newSystem: string) => {
@@ -321,8 +321,12 @@ export default function BmiCalculatorClient({
           <Card className="p-4 sm:p-5 rounded-2xl border-2 shadow-xs space-y-4">
             <Tabs defaultValue="metric" className="w-full" value={unitSystem} onValueChange={handleUnitSystemChange}>
               <TabsList className="grid w-full grid-cols-2 h-11 rounded-xl p-1 bg-zinc-100 dark:bg-zinc-800">
-                <TabsTrigger value="metric" className="text-xs font-bold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs">Metric Units</TabsTrigger>
-                <TabsTrigger value="us" className="text-xs font-bold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs">US Units</TabsTrigger>
+                <TabsTrigger value="metric" className="text-xs font-bold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs">
+                  {lang === "es" ? "Sistema Métrico" : lang === "pt" ? "Sistema Métrico" : "Metric Units"}
+                </TabsTrigger>
+                <TabsTrigger value="us" className="text-xs font-bold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs">
+                  {lang === "es" ? "Unidades EE.UU." : lang === "pt" ? "Unidades EUA" : "US Units"}
+                </TabsTrigger>
               </TabsList>
               
               <form onSubmit={calculateBmi} className="mt-4 space-y-4">
@@ -330,11 +334,11 @@ export default function BmiCalculatorClient({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        Weight (kg) <Info className="h-3 w-3" />
+                        {lang === "es" ? "Peso (kg)" : lang === "pt" ? "Peso (kg)" : "Weight (kg)"} <Info className="h-3 w-3" />
                       </label>
                       <Input 
                         type="number" 
-                        placeholder="e.g. 70" 
+                        placeholder={lang === "es" || lang === "pt" ? "ej. 70" : "e.g. 70"} 
                         className="h-11 text-base font-bold rounded-xl border-2 focus:border-primary transition-all"
                         value={weight} 
                         onChange={(e) => setWeight(e.target.value)} 
@@ -342,11 +346,11 @@ export default function BmiCalculatorClient({
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        Height (cm) <Info className="h-3 w-3" />
+                        {lang === "es" ? "Altura (cm)" : lang === "pt" ? "Altura (cm)" : "Height (cm)"} <Info className="h-3 w-3" />
                       </label>
                       <Input 
                         type="number" 
-                        placeholder="e.g. 175" 
+                        placeholder={lang === "es" || lang === "pt" ? "ej. 175" : "e.g. 175"} 
                         className="h-11 text-base font-bold rounded-xl border-2 focus:border-primary transition-all"
                         value={height} 
                         onChange={(e) => setHeight(e.target.value)} 
@@ -357,10 +361,12 @@ export default function BmiCalculatorClient({
 
                 <TabsContent value="us" className="space-y-4 m-0">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Weight (lbs)</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {lang === "es" ? "Peso (lbs)" : lang === "pt" ? "Peso (lbs)" : "Weight (lbs)"}
+                    </label>
                     <Input 
                       type="number" 
-                      placeholder="e.g. 160" 
+                      placeholder={lang === "es" || lang === "pt" ? "ej. 160" : "e.g. 160"} 
                       className="h-11 text-base font-bold rounded-xl border-2 focus:border-primary transition-all"
                       value={weightLbs} 
                       onChange={(e) => setWeightLbs(e.target.value)} 
@@ -368,20 +374,24 @@ export default function BmiCalculatorClient({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Height (Feet)</label>
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        {lang === "es" ? "Altura (Pies)" : lang === "pt" ? "Altura (Pés)" : "Height (Feet)"}
+                      </label>
                       <Input 
                         type="number" 
-                        placeholder="e.g. 5" 
+                        placeholder={lang === "es" || lang === "pt" ? "ej. 5" : "e.g. 5"} 
                         className="h-11 text-base font-bold rounded-xl border-2 focus:border-primary transition-all"
                         value={heightFt} 
                         onChange={(e) => setHeightFt(e.target.value)} 
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Height (Inches)</label>
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        {lang === "es" ? "Altura (Pulgadas)" : lang === "pt" ? "Altura (Polegadas)" : "Height (Inches)"}
+                      </label>
                       <Input 
                         type="number" 
-                        placeholder="e.g. 10" 
+                        placeholder={lang === "es" || lang === "pt" ? "ej. 10" : "e.g. 10"} 
                         className="h-11 text-base font-bold rounded-xl border-2 focus:border-primary transition-all"
                         value={heightIn} 
                         onChange={(e) => setHeightIn(e.target.value)} 
@@ -394,7 +404,7 @@ export default function BmiCalculatorClient({
                   <Button type="submit" className="flex-1 h-11 text-sm font-black shadow-md hover:shadow-lg transition-all rounded-xl cursor-pointer">
                     <Calculator className="mr-2 h-4 w-4" /> {t.bmiCalculator.calculateButton}
                   </Button>
-                  <Button type="button" onClick={reset} variant="outline" className="h-11 px-3.5 rounded-xl border-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer" title="Reset">
+                  <Button type="button" onClick={reset} variant="outline" className="h-11 px-3.5 rounded-xl border-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer" title={lang === "es" ? "Restablecer" : lang === "pt" ? "Redefinir" : "Reset"}>
                     <RefreshCw className="h-4 w-4" />
                   </Button>
                 </div>
@@ -404,10 +414,14 @@ export default function BmiCalculatorClient({
 
           <Card className="p-4 bg-primary/10 border border-primary/20 rounded-2xl text-xs space-y-1.5">
             <h4 className="font-bold text-foreground flex items-center gap-1.5">
-              <Info className="h-3.5 w-3.5 text-primary" /> Healthy BMI Range
+              <Info className="h-3.5 w-3.5 text-primary" /> {t.bmiCalculator.healthyRange}
             </h4>
             <p className="text-muted-foreground leading-relaxed">
-              Standard healthy BMI ranges between <strong>18.5 and 24.9</strong> according to WHO guidelines. Body composition, bone density, and muscle mass also influence individual metrics.
+              {lang === "es"
+                ? <>Un IMC saludable estándar se sitúa entre <strong>18.5 y 24.9</strong> según las directrices de la OMS. La composición corporal, la densidad ósea y la masa muscular también influyen.</>
+                : lang === "pt"
+                ? <>O IMC saudável padrão situa-se entre <strong>18,5 e 24,9</strong> segundo as diretrizes da OMS. A composição corporal, densidade óssea e massa muscular também influenciam.</>
+                : <>Standard healthy BMI ranges between <strong>18.5 and 24.9</strong> according to WHO guidelines. Body composition, bone density, and muscle mass also influence individual metrics.</>}
             </p>
           </Card>
         </div>
@@ -436,24 +450,32 @@ export default function BmiCalculatorClient({
                 </p>
               ) : (
                 <>
-                  {/* Visual Gauge Scale */}
+                  {/* Visual Gauge Scale (4 equal 25% bands aligned with labels) */}
                   <div className="w-full max-w-sm mx-auto mb-4 px-2">
-                    <div className="relative h-2.5 rounded-full bg-gradient-to-r from-sky-400 via-green-400 via-yellow-400 to-red-500 overflow-visible mb-2">
+                    <div className="relative h-2.5 rounded-full bg-gradient-to-r from-sky-400 from-0% via-green-400 via-37% via-yellow-400 via-62% to-red-500 to-100% overflow-visible mb-2">
                       {/* Floating gauge pointer */}
                       <div 
                         className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white dark:bg-zinc-950 border-3 border-primary shadow-sm flex items-center justify-center transition-all duration-500"
                         style={{ 
-                          left: `${Math.max(5, Math.min(95, ((Number(result.bmi) - 15) / 25) * 100))}%` 
+                          left: `${(() => {
+                            const b = Number(result.bmi);
+                            let pct = 0;
+                            if (b < 18.5) pct = ((b - 15) / 3.5) * 25;
+                            else if (b < 25) pct = 25 + ((b - 18.5) / 6.5) * 25;
+                            else if (b < 30) pct = 50 + ((b - 25) / 5) * 25;
+                            else pct = 75 + ((b - 30) / 10) * 25;
+                            return Math.max(2, Math.min(98, pct));
+                          })()}%` 
                         }}
                       >
                         <div className="w-1.5 h-1.5 rounded-full bg-primary" />
                       </div>
                     </div>
-                    <div className="flex justify-between text-[10px] text-muted-foreground font-bold uppercase tracking-wider px-1">
-                      <span>15 Under</span>
-                      <span>18.5 Normal</span>
-                      <span>25 Over</span>
-                      <span>30+ Obese</span>
+                    <div className="grid grid-cols-4 text-[10px] text-muted-foreground font-bold uppercase tracking-wider text-center">
+                      <span>&lt;18.5</span>
+                      <span>18.5–24.9</span>
+                      <span>25–29.9</span>
+                      <span>30+</span>
                     </div>
                   </div>
 
@@ -483,7 +505,7 @@ export default function BmiCalculatorClient({
                   size="sm"
                   className="rounded-xl border font-bold h-9 text-xs text-primary border-primary/30 hover:bg-primary/5 cursor-pointer"
                 >
-                  <Share2 className="h-3.5 w-3.5 mr-1.5" /> Share Result
+                  <Share2 className="h-3.5 w-3.5 mr-1.5" /> {t.common.share}
                 </Button>
               </div>
             </Card>
@@ -493,16 +515,24 @@ export default function BmiCalculatorClient({
           <Card className="overflow-hidden border-2 rounded-2xl shadow-xs">
             <div className="p-3.5 bg-zinc-50 dark:bg-zinc-900 border-b flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-black tracking-tight text-foreground uppercase">WHO BMI Classification</h3>
+                <h3 className="text-xs font-black tracking-tight text-foreground uppercase">
+                  {lang === "es" ? "Clasificación IMC OMS" : lang === "pt" ? "Classificação IMC OMS" : "WHO BMI Classification"}
+                </h3>
               </div>
-              <span className="text-[10px] text-muted-foreground font-semibold">Adults 20+</span>
+              <span className="text-[10px] text-muted-foreground font-semibold">
+                {lang === "es" ? "Adultos 20+" : lang === "pt" ? "Adultos 20+" : "Adults 20+"}
+              </span>
             </div>
             <div className="p-0">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-zinc-100/50 dark:bg-zinc-800/50">
-                    <th className="py-2 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b">Category</th>
-                    <th className="py-2 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b text-right">Range</th>
+                    <th className="py-2 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b">
+                      {lang === "es" ? "Categoría" : lang === "pt" ? "Categoria" : "Category"}
+                    </th>
+                    <th className="py-2 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b text-right">
+                      {lang === "es" ? "Rango" : lang === "pt" ? "Faixa" : "Range"}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

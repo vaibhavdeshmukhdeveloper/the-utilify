@@ -65,7 +65,7 @@ export default function WhiteBackgroundProductPhotosPage() {
     },
     {
       question: "How can I optimize the product images for fast Shopify loading speeds?",
-      answer: "After creating your white background product shots, run them through our [Image Compressor](/image-compressor) to reduce file sizes under 100KB for blazing fast website load times."
+      answer: "After creating your white background product shots, run them through our Image Compressor (theutilify.com/image-compressor) to reduce file sizes under 100KB for blazing fast website load times."
     }
   ];
 

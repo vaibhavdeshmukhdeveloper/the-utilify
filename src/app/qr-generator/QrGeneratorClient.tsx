@@ -74,8 +74,8 @@ export default function QrGeneratorClient({
         if (pass) setWifiPassword(pass);
         if (email) setEmailTo(email);
         if (phone) setSmsPhone(phone);
-        if (fg) setFgColor(fg.startsWith("#") ? fg : `#${fg}`);
-        if (bg) setBgColor(bg.startsWith("#") ? bg : `#${bg}`);
+        if (fg && /^#?[0-9a-fA-F]{6}$/.test(fg)) setFgColor(fg.startsWith("#") ? fg : `#${fg}`);
+        if (bg && /^#?[0-9a-fA-F]{6}$/.test(bg)) setBgColor(bg.startsWith("#") ? bg : `#${bg}`);
       }
     } catch (e) {
       console.error("Error parsing QR params", e);
@@ -97,9 +97,9 @@ export default function QrGeneratorClient({
         }
         return `WIFI:S:${escapeWifi(wifiSsid)};T:${wifiSecurity};P:${escapeWifi(wifiPassword)};;`;
       case "email":
-        return `mailto:${emailTo}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+        return `mailto:${emailTo.trim()}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
       case "sms":
-        return `smsto:${smsPhone}:${smsMessage}`;
+        return `smsto:${smsPhone.trim().replace(/[^\d+*#,;-]/g, "")}:${smsMessage}`;
       default:
         return "https://www.theutilify.com";
     }
@@ -172,7 +172,7 @@ export default function QrGeneratorClient({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Vector SVG downloaded successfully");
     } catch {
       toast.error("Failed to download SVG");

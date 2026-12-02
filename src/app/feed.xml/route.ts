@@ -1,4 +1,4 @@
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata, parseBlogDateUtc } from "@/lib/blog-meta";
 
 export async function GET() {
   const baseUrl = "https://www.theutilify.com";
@@ -22,9 +22,13 @@ export async function GET() {
     });
   };
 
-  const itemsXml = blogPosts
+  const sortedPosts = [...blogMetadata].sort(
+    (a, b) => parseBlogDateUtc(b.date).getTime() - parseBlogDateUtc(a.date).getTime()
+  );
+
+  const itemsXml = sortedPosts
     .map((post) => {
-      const pubDate = new Date(post.date).toUTCString();
+      const pubDate = parseBlogDateUtc(post.date).toUTCString();
       return `
     <item>
       <title>${escapeXml(post.title)}</title>
@@ -38,6 +42,10 @@ export async function GET() {
     })
     .join("");
 
+  const latestPubDate = sortedPosts.length > 0
+    ? parseBlogDateUtc(sortedPosts[0].date).toUTCString()
+    : new Date().toUTCString();
+
   const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
@@ -45,7 +53,7 @@ export async function GET() {
     <link>${baseUrl}/blog</link>
     <description>In-depth technical guides, tutorials, and workflows for free online utilities, PDF operations, image processing, and wealth calculations.</description>
     <language>en-us</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <lastBuildDate>${latestPubDate}</lastBuildDate>
     <atom:link href="${baseUrl}/feed.xml" rel="self" type="application/rss+xml" />
     ${itemsXml}
   </channel>
@@ -53,7 +61,7 @@ export async function GET() {
 
   return new Response(rssXml.trim(), {
     headers: {
-      "Content-Type": "application/xml; charset=utf-8",
+      "Content-Type": "application/rss+xml; charset=utf-8",
       "Cache-Control": "s-maxage=3600, stale-while-revalidate",
     },
   });

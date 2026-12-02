@@ -106,10 +106,15 @@ export default function DiffCheckerClient() {
   } | null>(null);
 
   const compareText = () => {
-    const oldLines = originalText.split("\n");
-    const newLines = modifiedText.split("\n");
+    const oldLines = originalText.replace(/\r\n?/g, "\n").split("\n");
+    const newLines = modifiedText.replace(/\r\n?/g, "\n").split("\n");
     const M = oldLines.length;
     const N = newLines.length;
+
+    if (M * N > 2_500_000) {
+      toast.error("Texts are too large for line-by-line LCS diff (max ~1,500 lines per side).");
+      return;
+    }
 
     // LCS DP Table
     const dp: number[][] = Array(M + 1)

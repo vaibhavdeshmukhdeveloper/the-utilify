@@ -347,7 +347,7 @@ export default function SipCalculatorClient({
           <ul>
             <li><strong>FV:</strong> Future Value (Maturity Amount).</li>
             <li><strong>P:</strong> Monthly investment contribution amount.</li>
-            <li><strong>r:</strong> Monthly periodic rate of return (<MathFormula formula="r = \frac{\text{Annual Rate}}{12 \times 100}" displayMode={false} />).</li>
+            <li><strong>r:</strong> Monthly periodic rate of return (<MathFormula formula={compoundFrequency === "annually" ? "r = \\left(1 + \\frac{\\text{Annual Rate}}{100}\\right)^{1/12} - 1" : "r = \\frac{\\text{Annual Rate}}{12 \\times 100}"} displayMode={false} />).</li>
             <li><strong>n:</strong> Total number of monthly contributions (<MathFormula formula="n = \text{Years} \times 12" displayMode={false} />).</li>
           </ul>
           <h4>Why Start a SIP Early?</h4>
@@ -551,7 +551,7 @@ export default function SipCalculatorClient({
                   <div className="relative z-10">
                     <div className="text-[11px] font-black uppercase tracking-[0.25em] text-zinc-500 mb-2">{strings.totalEstimatedValue}</div>
                     <div className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white mb-3">
-                      {currencyInfo.symbol}{result.total}
+                      {formatCurrency(result.rawTotal)}
                     </div>
                     {result.subNote && (
                       <p className="text-xs sm:text-sm text-amber-400 font-medium mb-4">
@@ -563,7 +563,7 @@ export default function SipCalculatorClient({
                       <div>
                         <div className="text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-0.5">{strings.totalInvested}</div>
                         <div className="text-lg sm:text-xl font-bold">
-                          {currencyInfo.symbol}{result.invested}
+                          {formatCurrency(result.rawInvested)}
                         </div>
                       </div>
                       <div>
@@ -571,7 +571,7 @@ export default function SipCalculatorClient({
                           {result.rawReturns < 0 ? strings.totalLoss : strings.wealthGain}
                         </div>
                         <div className={`text-lg sm:text-xl font-bold ${result.rawReturns < 0 ? "text-red-500" : "text-emerald-400"}`}>
-                          {result.rawReturns < 0 ? `-${currencyInfo.symbol}${result.returns.replace(/^-/, "")}` : `+${currencyInfo.symbol}${result.returns}`}
+                          {(result.rawReturns >= 0 ? "+" : "") + formatCurrency(result.rawReturns)}
                         </div>
                       </div>
                     </div>

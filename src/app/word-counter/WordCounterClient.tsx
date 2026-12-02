@@ -89,7 +89,11 @@ export default function WordCounterClient({
   const rawWords = text.trim() === "" ? [] : text.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
   const wordCount = rawWords.length;
   const lineCount = text === "" ? 0 : text.split("\n").length;
-  const sentenceCount = text.replace(/\b\d+\.\d+\b/g, "").split(/[.!?]+/).filter((s) => s.trim().length > 0).length;
+  const sentenceCount = text
+    .replace(/\b\d+\.\d+\b/g, "")
+    .replace(/\.{2,}/g, ".")
+    .split(/[.!?]+/)
+    .filter((s) => s.trim().length > 0).length;
   const paragraphCount = text.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length;
 
   // Time & Length estimates
@@ -154,13 +158,21 @@ export default function WordCounterClient({
   // Case Conversion Helpers
   const toTitleCase = () => {
     const smallWords = /^(a|an|and|as|at|but|by|en|for|if|in|of|on|or|the|to|vs|via)$/i;
-    const words = text.toLowerCase().split(/(\s+)/);
-    let isFirstWord = true;
-    const capWords = words.map((word) => {
-      if (word.trim().length === 0) return word;
-      if (!isFirstWord && word.match(smallWords)) return word;
-      isFirstWord = false;
-      return word.charAt(0).toUpperCase() + word.slice(1);
+    const tokens = text.toLowerCase().split(/(\s+)/);
+    const wordIndices: number[] = [];
+    tokens.forEach((tok, idx) => {
+      if (tok.trim().length > 0) wordIndices.push(idx);
+    });
+    const lastWordIdx = wordIndices.length > 0 ? wordIndices[wordIndices.length - 1] : -1;
+
+    const capWords = tokens.map((token, idx) => {
+      if (token.trim().length === 0) return token;
+      const isFirstOrLast = idx === wordIndices[0] || idx === lastWordIdx;
+      const coreWord = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      if (!isFirstOrLast && coreWord && smallWords.test(coreWord)) {
+        return token;
+      }
+      return token.replace(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])/u, (_, pre, ch) => pre + ch.toLocaleUpperCase());
     });
     setText(capWords.join(""));
     toast.success("Converted to Title Case");

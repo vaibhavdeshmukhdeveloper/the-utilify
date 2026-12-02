@@ -55,10 +55,21 @@ export default function SplitPdfClient({
     }
   }, [isLoading]);
 
+  useEffect(() => {
+    return () => {
+      if (result?.url && result.url.startsWith("blob:")) {
+        URL.revokeObjectURL(result.url);
+      }
+    };
+  }, [result]);
+
   const handleUpload = async (files: File[]) => {
-    if (splitMode === "range" && !pages.trim()) {
-      toast.error("Please enter page ranges (e.g., 1,2,5-8)");
-      return;
+    if (splitMode === "range") {
+      const cleanedRanges = pages.trim();
+      if (!cleanedRanges || !/^\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*$/.test(cleanedRanges)) {
+        toast.error("Please enter valid page numbers or ranges (e.g., 1,2,5-8)");
+        return;
+      }
     }
 
     const file = files[0];
@@ -68,6 +79,9 @@ export default function SplitPdfClient({
     });
     
     setIsLoading(true);
+    if (result?.url && result.url.startsWith("blob:")) {
+      URL.revokeObjectURL(result.url);
+    }
     setResult(null);
     
     try {

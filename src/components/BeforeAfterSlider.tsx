@@ -43,6 +43,7 @@ export function BeforeAfterSlider({
   const handleTouchMove = useCallback(
     (e: TouchEvent) => {
       if (!isDragging || e.touches.length === 0) return;
+      e.preventDefault();
       handleMove(e.touches[0].clientX);
     },
     [isDragging, handleMove]
@@ -103,34 +104,33 @@ export function BeforeAfterSlider({
         if (e.touches.length > 0) handleMove(e.touches[0].clientX);
       }}
       className={cn(
-        "relative overflow-hidden rounded-2xl select-none cursor-ew-resize bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl group focus:outline-none focus:ring-2 focus:ring-primary",
+        "relative overflow-hidden rounded-2xl select-none touch-none cursor-ew-resize bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl group focus:outline-none focus:ring-2 focus:ring-primary",
         className
       )}
     >
       {/* Background layer for processed image */}
       {afterStyle && (
-        <div className="absolute inset-0 pointer-events-none" style={afterStyle} />
+        <div className="absolute inset-0 z-0 pointer-events-none" style={afterStyle} />
       )}
 
       {/* "After" / Processed Image (Full Background) */}
       <img
         src={afterImage}
         alt={`${alt} - ${afterLabel}`}
-        className="relative z-10 block w-full h-auto max-h-[500px] object-contain pointer-events-none mx-auto"
+        className="relative z-0 block w-full h-auto max-h-[500px] object-contain pointer-events-none mx-auto"
         draggable={false}
       />
 
       {/* "Before" / Original Image (Clipped Overlay) */}
       <div
-        className="absolute inset-0 overflow-hidden pointer-events-none"
-        style={{ width: `${sliderPosition}%` }}
+        className="absolute inset-0 z-10 overflow-hidden pointer-events-none bg-zinc-900"
+        style={{ clipPath: `inset(0 ${100 - sliderPosition}% 0 0)` }}
       >
         <img
           src={beforeImage}
           alt={`${alt} - ${beforeLabel}`}
-          className="absolute inset-0 w-full h-full object-contain pointer-events-none max-h-[500px]"
+          className="block w-full h-full object-contain pointer-events-none max-h-[500px] mx-auto"
           draggable={false}
-          style={{ width: containerRef.current?.clientWidth || "100%", maxWidth: "none" }}
         />
       </div>
 

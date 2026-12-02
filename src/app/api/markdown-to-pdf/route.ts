@@ -10,23 +10,42 @@ customMarked.use(
   })
 );
 
+const MAX_MARKDOWN_BYTES = 2 * 1024 * 1024; // 2MB limit
+
+function sanitizeMarkdownHtmlServer(html: string): string {
+  return html
+    .replace(/<\s*(script|iframe|object|embed|style|form|noscript|template|portal|frame|frameset)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+    .replace(/<\s*(script|iframe|object|embed|style|link|meta|base|form|input|button|textarea|select)\b[^>]*\/?\s*>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+(?:srcdoc|formaction)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(\s+(?:href|src|xlink:href|action|poster)\s*=\s*["'])\s*(?:javascript|vbscript|file|data:(?!image\/(?:png|jpeg|jpg|gif|webp);base64,))[^"']*(["'])/gi, "$1#$2");
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    const markdown = formData.get("markdown") as string;
-    const file = formData.get("file") as File;
-    const theme = (formData.get("theme") as string || "default").toLowerCase();
+    const markdownEntry = formData.get("markdown");
+    const fileEntry = formData.get("file");
+    const themeEntry = formData.get("theme");
+    const theme = (typeof themeEntry === "string" ? themeEntry : "default").toLowerCase();
 
-    let content = markdown;
-    if (file) {
-      content = await file.text();
+    let content = typeof markdownEntry === "string" ? markdownEntry : "";
+    if (fileEntry instanceof File && fileEntry.size > 0) {
+      if (fileEntry.size > MAX_MARKDOWN_BYTES) {
+        return NextResponse.json({ error: "Markdown file exceeds the 2MB limit" }, { status: 413 });
+      }
+      content = await fileEntry.text();
     }
 
-    if (!content) {
+    if (!content.trim()) {
       return NextResponse.json({ error: "No markdown content provided" }, { status: 400 });
     }
+    if (Buffer.byteLength(content, "utf8") > MAX_MARKDOWN_BYTES) {
+      return NextResponse.json({ error: "Markdown content exceeds the 2MB limit" }, { status: 413 });
+    }
 
-    const htmlContent = await customMarked.parse(content);
+    const rawHtmlContent = await customMarked.parse(content);
+    const htmlContent = sanitizeMarkdownHtmlServer(rawHtmlContent);
     
     // Choose custom stylesheet matching chosen theme
     let stylesheet = "";
@@ -102,8 +121,6 @@ export async function POST(req: NextRequest) {
         <head>
           <meta charset="UTF-8">
           <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
           <style>
             ${stylesheet}
             body { background-color: ${pageBackground}; }
@@ -134,10 +151,14 @@ export async function POST(req: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ html: styledHtml }),
+      signal: AbortSignal.timeout(45000),
     });
 
     if (!response.ok) {
       const errText = await response.text();
+      if (response.status >= 400 && response.status < 500) {
+        return NextResponse.json({ error: errText || "Invalid HTML/Markdown input" }, { status: response.status });
+      }
       throw new Error(`Backend PDF conversion failed: ${errText}`);
     }
 

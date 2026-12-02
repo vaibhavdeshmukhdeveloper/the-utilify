@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.theutilify.com"),
   title: {
     default: "Utilify - Free Online Utility & Productivity Tools Suite",
-    template: "%s | Utilify",
+    template: "%s",
   },
   description: "A professional-grade, privacy-first suite of free online utilities. Split, merge, and convert PDFs, remove background with AI, compress images, and calculate financials in seconds.",
   keywords: [
@@ -47,9 +47,6 @@ export const metadata: Metadata = {
     email: false,
     address: false,
     telephone: false,
-  },
-  alternates: {
-    canonical: "/",
   },
   openGraph: {
     title: "Utilify - Free Online Utility & Productivity Tools Suite",

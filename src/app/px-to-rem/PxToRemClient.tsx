@@ -58,17 +58,28 @@ export default function PxToRemClient({
 
   // Fluid clamp calculation
   const clampCode = useMemo(() => {
-    const effectiveBase = baseSize > 0 ? baseSize : 16;
-    if (clampMaxVw <= clampMinVw || clampMaxPx <= clampMinPx) {
-      return `font-size: ${(clampMinPx / effectiveBase).toFixed(3)}rem;`;
+    const effectiveBase = Number.isFinite(baseSize) && baseSize > 0 ? baseSize : 16;
+    const minPx = Number.isFinite(clampMinPx) ? clampMinPx : 0;
+    const maxPx = Number.isFinite(clampMaxPx) ? clampMaxPx : 0;
+    const minVw = Number.isFinite(clampMinVw) ? clampMinVw : 0;
+    const maxVw = Number.isFinite(clampMaxVw) ? clampMaxVw : 0;
+
+    if (maxVw <= minVw || maxPx <= minPx) {
+      return `font-size: ${(minPx / effectiveBase).toFixed(3)}rem;`;
     }
 
-    const minRem = (clampMinPx / effectiveBase).toFixed(3);
-    const maxRem = (clampMaxPx / effectiveBase).toFixed(3);
-    const slope = ((clampMaxPx - clampMinPx) / (clampMaxVw - clampMinVw)) * 100;
-    const yAxisIntersection = (-clampMinVw * ((clampMaxPx - clampMinPx) / (clampMaxVw - clampMinVw)) + clampMinPx) / effectiveBase;
+    const minRem = (minPx / effectiveBase).toFixed(3);
+    const maxRem = (maxPx / effectiveBase).toFixed(3);
+    const slope = ((maxPx - minPx) / (maxVw - minVw)) * 100;
+    const yAxisIntersection = (-minVw * ((maxPx - minPx) / (maxVw - minVw)) + minPx) / effectiveBase;
+    const preferred =
+      yAxisIntersection === 0
+        ? `${slope.toFixed(2)}vw`
+        : yAxisIntersection < 0
+        ? `${slope.toFixed(2)}vw - ${Math.abs(yAxisIntersection).toFixed(3)}rem`
+        : `${yAxisIntersection.toFixed(3)}rem + ${slope.toFixed(2)}vw`;
 
-    return `font-size: clamp(${minRem}rem, ${yAxisIntersection.toFixed(3)}rem + ${slope.toFixed(2)}vw, ${maxRem}rem);`;
+    return `font-size: clamp(${minRem}rem, ${preferred}, ${maxRem}rem);`;
   }, [clampMinPx, clampMaxPx, clampMinVw, clampMaxVw, baseSize]);
 
   const handleCopyClamp = () => {

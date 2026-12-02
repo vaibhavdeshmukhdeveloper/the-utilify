@@ -35,12 +35,12 @@ Use when:
 > **The Utilify Configuration:**
 > - **Framework:** Next.js 16 (App Router) + React 19.
 > - **Styling:** Tailwind CSS v4 CSS-first (`@import "tailwindcss";` in `src/app/globals.css`). No `tailwind.config.js` exists or is needed.
-> - **Components:** `components.json` configured with `style: "base-nova"` using `@base-ui/react` primitives and Radix primitives.
+> - **Components:** `components.json` configured with `style: "base-nova"` using `@base-ui/react` primitives (no Radix UI packages are installed in The Utilify).
 > - **Base UI Slider Pattern:** `onValueChange` passes `number | readonly number[]`. Always handle as `(val) => setField(Array.isArray(val) ? val[0] : val)`.
 > - **Scripts:** Helper scripts for this skill are located in `.agents/skills/ui-styling/scripts/`.
 
 ### Component Layer: shadcn/ui & Base UI
-- Pre-built accessible components via Radix and Base UI primitives (`@base-ui/react`)
+- Pre-built accessible components via `@base-ui/react` primitives (in The Utilify; no Radix UI packages are installed)
 - Copy-paste distribution model (components live in `src/components/ui/`)
 - TypeScript-first with full type safety
 - Composable primitives for complex UIs
@@ -222,13 +222,13 @@ Covers:
 ### shadcn_add.py
 Add shadcn/ui components with dependency handling:
 ```bash
-python scripts/shadcn_add.py button card dialog
+python .agents/skills/ui-styling/scripts/shadcn_add.py button card dialog
 ```
 
 ### tailwind_config_gen.py
 Generate tailwind.config.js with custom theme (generic projects only):
 ```bash
-python scripts/tailwind_config_gen.py --colors brand:blue --fonts display:Inter
+python .agents/skills/ui-styling/scripts/tailwind_config_gen.py --colors brand:blue --fonts display:Inter
 ```
 > **Caution for The Utilify:** The Utilify uses Tailwind CSS v4 CSS-first architecture (`src/app/globals.css`). Do NOT generate or add `tailwind.config.js` in this repository; maintain tokens, custom utilities, and `@theme` definitions directly in `src/app/globals.css`.
 
@@ -265,6 +265,8 @@ python scripts/tailwind_config_gen.py --colors brand:blue --fonts display:Inter
 - `scripts/tailwind_config_gen.py` - Config generation
 
 ## Common Patterns
+
+> **Note:** The example below shows a generic `react-hook-form` + `zod` + `@/components/ui/form` pattern; those packages and `@/components/ui/form` are not installed in The Utilify.
 
 **Form with validation:**
 ```tsx

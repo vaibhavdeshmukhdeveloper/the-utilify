@@ -295,7 +295,7 @@ Scope notice: The rules below govern responsive web applications (Next.js 16 / R
 
 ### Icons & Visual Elements
 
-- For The Utilify web application, icons are powered by **`lucide-react`** combined with Base UI / Radix primitives.
+- For The Utilify web application, icons are powered by **`lucide-react`** combined with `@base-ui/react` primitives (no Radix UI).
 - When generating or extending UI:
   - **Always use vector SVG icons** (e.g. `lucide-react` components) matching the clean, modern aesthetic of the site.
   - Maintain consistent icon sizing via Tailwind classes (`h-4 w-4`, `h-5 w-5`, `h-6 w-6`) and semantic color tokens.

@@ -13,13 +13,15 @@ This directory contains the FastAPI microservices backend for **The Utilify**, c
 
 2. **Resource & Threading Constraints:**
    - On containerized deployments (Google Cloud Run), ONNX Runtime multi-threading can cause CPU thread spinning, deadlocks, or OOM crashes.
-   - Keep `os.environ["OMP_NUM_THREADS"] = "1"` and `os.environ["OMP_WAIT_POLICY"] = "PASSIVE"`.
-   - Maintain at most one active `rembg` model session in memory at a time. When switching sessions, clear `rembg_sessions` and explicitly trigger garbage collection (`gc.collect()`).
-   - Model weights directory is pinned to `BACKEND_DIR/.u2net` to prevent unpinned runtime downloads and facilitate container caching.
+   - `backend/main.py` sets `OMP_NUM_THREADS="1"` and `OMP_WAIT_POLICY="PASSIVE"` conditionally (`if "..." not in os.environ`), allowing Cloud Run environment overrides.
+   - Maintain at most one active `rembg` model session in memory at a time, guarded by `rembg_lock = threading.Lock()`. When switching sessions, clear `rembg_sessions` and explicitly trigger garbage collection (`gc.collect()`).
+   - Offload CPU-bound image and PDF work (`_process_remove_bg`, `_process_pdf_to_image`, `_process_split_pdf`, `_process_merge_pdf`) to worker threads via `asyncio.to_thread()` so the FastAPI event loop remains responsive.
+   - Model weights directory (`U2NET_HOME`) is pinned to `BACKEND_DIR/.u2net` to prevent unpinned runtime downloads and facilitate container caching.
 
-3. **CORS & Security:**
-   - CORS middleware configured with `allow_origins=["*"]`, `allow_methods=["*"]`, `allow_headers=["*"]`, and `expose_headers=["Content-Disposition"]`.
-   - Validate MIME types and file extensions before processing and return standard HTTP 400/413/422/500 status codes with descriptive error details.
+3. **CORS, Security & Error Handling:**
+   - CORS middleware is configured with `allow_origins=["*"]`, `allow_credentials=False`, `allow_methods=["*"]`, `allow_headers=["*"]`, and `expose_headers=["Content-Disposition"]`.
+   - Validate MIME types, file extensions, and numeric ranges before processing; endpoints explicitly raise HTTP `400` (invalid input/format) and `500` (processing failures), alongside FastAPI's automatic `422` request validation errors.
+   - **SSRF Protection on HTML-to-PDF (`/pdf/html-to-pdf`):** `_is_blocked_url(url, resource_type, is_navigation)` intercepts all Playwright Chromium requests (`page.route("**/*", _intercept_route)`) to block `file://`, non-HTTP(S) schemes, `data:` document/frame navigations, `localhost`, `.internal`/`.local`, cloud metadata endpoints (`metadata.google.internal`, `169.254.169.254`), and private/loopback/link-local/multicast/reserved/unspecified IP addresses. Never remove or weaken this route interceptor when editing `/pdf/html-to-pdf`.
 
 ---
 
@@ -29,10 +31,10 @@ This directory contains the FastAPI microservices backend for **The Utilify**, c
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `/health` or `/` | `GET` | None | FastAPI | Health check verifying backend status | Direct health check / Cloud Run probe |
 | `/image/remove-bg` | `POST` | `file: UploadFile`<br>`post_process: bool = False`<br>`model: str = "isnet-general-use"` | `rembg[cpu]` ONNX | Removes background using deep neural networks (`isnet-general-use`, `silueta`, `u2net`, `u2net_human_seg`, `u2net_cloth_seg`) | Direct via `@/lib/api` `uploadToBackend("/image/remove-bg", [file], { post_process, model })` |
-| `/pdf/to-image` | `POST` | `file: UploadFile` | PyMuPDF (`fitz`) + `zipfile` | Converts PDF pages into 150 DPI (2x density) PNGs packed into `images.zip` archive | Direct via `@/lib/api` `uploadToBackend("/pdf/to-image", [file])` |
-| `/pdf/split` | `POST` | `file: UploadFile`<br>`page_ranges: Optional[str] = None`<br>`pages: Optional[str] = None` | PyMuPDF (`fitz`) + `zipfile` | Splits PDF: extracts specified page ranges (e.g. `"1-3, 5"`) into a single PDF (`split-{name}.pdf`), OR bundles all individual pages into a ZIP (`{name}_split_pages.zip`) when ranges is `"all"` or omitted | Direct via `@/lib/api` `uploadToBackend("/pdf/split", [file], { pages: rangesValue, page_ranges: rangesValue })` |
+| `/pdf/to-image` | `POST` | `file: UploadFile`<br>`format: str = Form("png")` | PyMuPDF (`fitz`) + `zipfile` | Converts PDF pages at 150 DPI into `page_{n}.{ext}` (`png` or `jpg`/`jpeg`) packed into `images.zip` | Direct via `@/lib/api` `uploadToBackend("/pdf/to-image", [file], { format: outputFormat })` |
+| `/pdf/split` | `POST` | `file: UploadFile`<br>`page_ranges: Optional[str] = None`<br>`pages: Optional[str] = None` | PyMuPDF (`fitz`) + `zipfile` | Splits PDF: `parse_ranges` rejects completely out-of-bounds ranges, supports reverse ranges, and deduplicates while preserving order; extracts ranges into `split-{name}.pdf` OR splits all pages into `{name}_split_pages.zip` when ranges is `"all"` or omitted | Direct via `@/lib/api` `uploadToBackend("/pdf/split", [file], { pages: rangesValue, page_ranges: rangesValue })` |
 | `/pdf/merge` | `POST` | `files: List[UploadFile]` | PyMuPDF (`fitz`) | Combines multiple PDF files sequentially into a single PDF | Direct via `@/lib/api` `uploadToBackend("/pdf/merge", files)` |
-| `/pdf/html-to-pdf` | `POST` | Body JSON: `{ html: str }` | Playwright Chromium | Renders styled HTML/Markdown with KaTeX to pixel-perfect A4 PDF with 1cm print margins | Proxied by Next.js `/api/markdown-to-pdf` route handler |
+| `/pdf/html-to-pdf` | `POST` | Body JSON: `{ html: str }` | Playwright Chromium | Renders styled HTML/Markdown with `--no-sandbox`/`--disable-setuid-sandbox`, `_is_blocked_url` SSRF route interception, A4 format, `print_background=True`, and `1cm` margins | Proxied by Next.js `/api/markdown-to-pdf` route handler |
 | `/api/ratings` | `GET` | Query param: `tool: str = None` | Firestore / Cache | Fetches authentic community rating statistics (`ratingValue`, `reviewCount`) for a specific tool or all tools | Proxied by Next.js `/api/ratings` route handler |
 | `/api/rate` | `POST` | Body JSON: `{ tool: str, rating: int }` (1-5 stars) | Firestore / Cache | Records genuine user rating using atomic increments (`firestore.Increment`) | Proxied by Next.js `/api/ratings` route handler |
 
@@ -43,9 +45,8 @@ This directory contains the FastAPI microservices backend for **The Utilify**, c
 1. **AI Neural Network Engine (`rembg` with ONNX Runtime):**
    - Directly executes state-of-the-art salient object and foreground segmentation models.
    - Default model: `isnet-general-use` (IS-Net), delivering superior sub-pixel boundary detection for complex contours, fine text, transparent gaps/holes, hair strands, and product edges.
-   - Pre-loads default model asynchronously at startup during FastAPI lifespan to eliminate cold-start latency.
-   - Optional models supported: `silueta` (ultra-fast mobile), `u2net` (general balanced), `u2net_human_seg` (people/portraits), and `u2net_cloth_seg` (clothing & apparel).
-   - In-memory single-session management with explicit garbage collection (`gc.collect()`) prevents container OOM on Google Cloud Run.
+   - `backend/Dockerfile` pre-bakes all 5 `rembg` models (`isnet-general-use`, `silueta`, `u2net`, `u2net_human_seg`, `u2net_cloth_seg`) into `/app/.u2net` at image build time; at startup, the FastAPI lifespan triggers `asyncio.create_task(preload_models())` to asynchronously pre-load `isnet-general-use` without blocking startup.
+   - Single-session caching (`rembg_sessions` protected by `rembg_lock`) with explicit garbage collection (`gc.collect()`) prevents container OOM on Google Cloud Run.
 
 ---
 
@@ -54,7 +55,7 @@ This directory contains the FastAPI microservices backend for **The Utilify**, c
 1. **Storage Layer:**
    - Ratings are stored in Google Cloud Firestore (Native Mode, Always-Free Tier) in the `ratings` collection with document ID = `tool_slug`.
    - On Google Cloud Run, `firestore.Client()` authenticates seamlessly via Google Application Default Credentials (ADC) without requiring explicit API keys.
-   - In local development or when Firestore is unreachable, falls back to in-memory / local JSON caching (`_resolve_ratings_file()`), which checks if `backend/ratings_db.json` is writable and automatically falls back to the OS temp directory (`tempfile.gettempdir()`) if the container filesystem is read-only.
+   - In local development or when Firestore is unreachable, falls back to in-memory / local JSON caching (`_resolve_ratings_file()`), which writes to `backend/ratings_db.json` if writable and automatically falls back to `tempfile.gettempdir()/utilify_ratings_db.json` if the container filesystem is read-only.
 2. **Concurrency Safety:**
    - `submit_rating` uses atomic increments (`firestore.Increment(rating)` and `firestore.Increment(1)`) with `merge=True` and `last_updated: firestore.SERVER_TIMESTAMP` to prevent race conditions during concurrent traffic.
 3. **Data Integrity Policy:**

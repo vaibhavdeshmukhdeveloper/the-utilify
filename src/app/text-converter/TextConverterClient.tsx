@@ -60,20 +60,16 @@ export default function TextConverterClient({
   };
 
   const toSentenceCase = () => {
-    const sentenceArr = text.toLowerCase().split(/([.!?]\s*)/);
+    const sentenceArr = text.toLowerCase().split(/([.!?]+\s*)/);
     let cap = true;
     const res = sentenceArr.map((part) => {
-      if (part.match(/[.!?]/)) {
+      if (/^[.!?]+\s*$/.test(part)) {
         cap = true;
         return part;
       }
       if (cap && part.trim().length > 0) {
         cap = false;
-        // capitalize first letter
-        const trimmed = part.trimStart();
-        const nonTrimmedLen = part.length - trimmed.length;
-        const leadingSpaces = part.substring(0, nonTrimmedLen);
-        return leadingSpaces + trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+        return part.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (_, pre, ch) => pre + ch.toLocaleUpperCase());
       }
       return part;
     });
@@ -83,39 +79,53 @@ export default function TextConverterClient({
 
   const toTitleCase = () => {
     const smallWords = /^(a|an|and|as|at|but|by|en|for|if|in|of|on|or|the|to|vs|via)$/i;
-    const words = text.toLowerCase().split(/(\s+)/);
-    let isFirstWord = true;
-    const capWords = words.map((word) => {
-      if (word.trim().length === 0) return word;
-      if (!isFirstWord && word.match(smallWords)) return word;
-      isFirstWord = false;
-      return word.charAt(0).toUpperCase() + word.slice(1);
+    const tokens = text.toLowerCase().split(/(\s+)/);
+    const wordIndices: number[] = [];
+    tokens.forEach((tok, idx) => {
+      if (tok.trim().length > 0) wordIndices.push(idx);
+    });
+    const lastWordIdx = wordIndices.length > 0 ? wordIndices[wordIndices.length - 1] : -1;
+
+    const capWords = tokens.map((token, idx) => {
+      if (token.trim().length === 0) return token;
+      const isFirstOrLast = idx === wordIndices[0] || idx === lastWordIdx;
+      const coreWord = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      if (!isFirstOrLast && coreWord && smallWords.test(coreWord)) {
+        return token;
+      }
+      return token.replace(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])/u, (_, pre, ch) => pre + ch.toLocaleUpperCase());
     });
     setText(capWords.join(""));
     toast.success("Converted to Title Case");
   };
 
   const toCapitalizedCase = () => {
-    const words = text.toLowerCase().split(/(\s+)/);
-    const capWords = words.map((word) => {
-      if (word.trim().length === 0) return word;
-      return word.charAt(0).toUpperCase() + word.slice(1);
+    const tokens = text.toLowerCase().split(/(\s+)/);
+    const capWords = tokens.map((token) => {
+      if (token.trim().length === 0) return token;
+      return token.replace(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])/u, (_, pre, ch) => pre + ch.toLocaleUpperCase());
     });
     setText(capWords.join(""));
     toast.success("Converted to Capitalized Case");
   };
 
-  const toCamelCase = () => {
-    const cleaned = text
-      .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+  const splitWordsForCodeCase = (raw: string): string[] => {
+    const cleaned = raw
+      .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
+      .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, "$1 $2")
+      .replace(/[^\p{L}\p{N}\s_-]/gu, " ")
       .trim();
-    const words = cleaned ? cleaned.split(/[\s_-]+/) : [];
+    return cleaned ? cleaned.split(/[\s_-]+/).filter(Boolean) : [];
+  };
+
+  const toCamelCase = () => {
+    const words = splitWordsForCodeCase(text);
     if (words.length === 0) return;
     const res = words
       .map((word, index) => {
-        if (index === 0) return word.toLowerCase();
-        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+        const lower = word.toLowerCase();
+        if (index === 0) return lower;
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
       })
       .join("");
     setText(res);
@@ -123,38 +133,27 @@ export default function TextConverterClient({
   };
 
   const toPascalCase = () => {
-    const cleaned = text
-      .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-      .trim();
-    const words = cleaned ? cleaned.split(/[\s_-]+/) : [];
+    const words = splitWordsForCodeCase(text);
     if (words.length === 0) return;
     const res = words
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .map((word) => {
+        const lower = word.toLowerCase();
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
       .join("");
     setText(res);
     toast.success("Converted to PascalCase");
   };
 
   const toSnakeCase = () => {
-    const res = text
-      .trim()
-      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-      .replace(/[\s_-]+/g, "_")
-      .toLowerCase();
-    setText(res);
+    const words = splitWordsForCodeCase(text);
+    setText(words.map((w) => w.toLowerCase()).join("_"));
     toast.success("Converted to snake_case");
   };
 
   const toKebabCase = () => {
-    const res = text
-      .trim()
-      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-      .replace(/[\s_-]+/g, "-")
-      .toLowerCase();
-    setText(res);
+    const words = splitWordsForCodeCase(text);
+    setText(words.map((w) => w.toLowerCase()).join("-"));
     toast.success("Converted to kebab-case");
   };
 

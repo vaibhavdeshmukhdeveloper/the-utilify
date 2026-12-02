@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { ToolLayout } from "@/components/ToolLayout";
 import { Card } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
@@ -50,6 +50,18 @@ export default function FireCalculatorClient({
   const [swr, setSwr] = useState<number>(4.0);
   const [copied, setCopied] = useState<boolean>(false);
 
+  // Re-format currency inputs when currency switches (e.g., INR Lakhs vs Western thousands)
+  useEffect(() => {
+    const cleanNum = (s: string) => {
+      const isNeg = s.startsWith("-");
+      const raw = s.replace(/[^0-9.]/g, "");
+      return (isNeg ? "-" : "") + formatNumberWithCurrency(raw, currency);
+    };
+    setAnnualExpensesStr((prev) => cleanNum(prev));
+    setCurrentNetWorthStr((prev) => cleanNum(prev));
+    setMonthlySavingsStr((prev) => cleanNum(prev));
+  }, [currency]);
+
   const annualExpenses = useMemo(() => {
     return Math.max(0, parseFloat(annualExpensesStr.replace(/,/g, "")) || 0);
   }, [annualExpensesStr]);
@@ -87,17 +99,19 @@ export default function FireCalculatorClient({
     const fatFireNumber = Math.round(fireNumber * 1.25);
     const baristaFireNumber = Math.round(fireNumber * 0.5);
 
-    // Real CAGR (adjusted for inflation)
+    // Real CAGR (adjusted for inflation) compounded monthly
     const inflationFactor = Math.max(0.01, 1 + (expectedInflation || 0) / 100);
     const realReturnRate = (1 + (expectedReturn || 0) / 100) / inflationFactor - 1;
-    const monthlyRealRate = realReturnRate / 12;
+    const monthlyRealRate = Math.pow(Math.max(0, 1 + realReturnRate), 1 / 12) - 1;
 
     // Simulation of compounding growth to target
     let months = 0;
     let balance = currentNetWorth;
     const maxMonths = 1200; // 100 years max
 
-    if (balance >= fireNumber) {
+    if (annualExpenses <= 0) {
+      months = 0;
+    } else if (balance >= fireNumber) {
       months = 0;
     } else {
       while (balance < fireNumber && months < maxMonths) {
@@ -106,15 +120,17 @@ export default function FireCalculatorClient({
       }
     }
 
-    const yearsToFire = months >= maxMonths ? "100+" : (months / 12).toFixed(1);
+    const yearsToFire = annualExpenses <= 0 ? "--" : months >= maxMonths ? "100+" : (months / 12).toFixed(1);
     const currentProgress = fireNumber > 0 ? Math.min(100, Math.round((currentNetWorth / fireNumber) * 100)) : 0;
     const annualPassiveIncome = Math.round(fireNumber * swrDecimal);
     const targetDate = new Date();
     targetDate.setDate(1);
     targetDate.setMonth(targetDate.getMonth() + months);
     const dateLocale = lang === "es" ? "es-ES" : lang === "pt" ? "pt-BR" : "en-US";
-    const targetDateFormatted = months >= maxMonths 
-      ? strings.horizonExceeds100 
+    const targetDateFormatted = annualExpenses <= 0
+      ? ""
+      : months >= maxMonths
+      ? strings.horizonExceeds100
       : targetDate.toLocaleDateString(dateLocale, { month: "short", year: "numeric" });
 
     let statusMessage = "";
@@ -145,13 +161,13 @@ export default function FireCalculatorClient({
 
   const reset = () => {
     if (currency === "INR") {
-      setAnnualExpensesStr("1,200,000");
-      setCurrentNetWorthStr("2,500,000");
-      setMonthlySavingsStr("50,000");
+      setAnnualExpensesStr(formatNumberWithCurrency("1200000", currency));
+      setCurrentNetWorthStr(formatNumberWithCurrency("2500000", currency));
+      setMonthlySavingsStr(formatNumberWithCurrency("50000", currency));
     } else {
-      setAnnualExpensesStr("48,000");
-      setCurrentNetWorthStr("100,000");
-      setMonthlySavingsStr("2,000");
+      setAnnualExpensesStr(formatNumberWithCurrency("48000", currency));
+      setCurrentNetWorthStr(formatNumberWithCurrency("100000", currency));
+      setMonthlySavingsStr(formatNumberWithCurrency("2000", currency));
     }
     setExpectedReturn(10);
     setExpectedInflation(3.5);
@@ -159,15 +175,32 @@ export default function FireCalculatorClient({
   };
 
   const handleCopySummary = () => {
-    const text = `🔥 My FIRE Plan (The Utilify)
-• Target FIRE Number: ${formatCurrencyValue(calculations.fireNumber, currency)}
-• Safe Withdrawal Rate: ${swr}%
-• Estimated Time to FIRE: ${calculations.yearsToFire} Years (${calculations.targetDateFormatted})
+    const fireUrl = isEs ? "https://www.theutilify.com/es/fire-calculator" : isPt ? "https://www.theutilify.com/pt/fire-calculator" : "https://www.theutilify.com/fire-calculator";
+    const text = isEs
+      ? `🔥 Mi Plan FIRE (The Utilify)
+• Número FIRE Objetivo: ${formatCurrencyValue(calculations.fireNumber, currency)}
+• Tasa de Retiro Seguro: ${swr.toFixed(1)}%
+• Tiempo Estimado para FIRE: ${calculations.yearsToFire} ${strings.years}${calculations.targetDateFormatted ? ` (${calculations.targetDateFormatted})` : ""}
 • Lean FIRE (75%): ${formatCurrencyValue(calculations.leanFireNumber, currency)}
 • Fat FIRE (125%): ${formatCurrencyValue(calculations.fatFireNumber, currency)}
-Calculate yours: https://www.theutilify.com/fire-calculator`;
+Calcula el tuyo: ${fireUrl}`
+      : isPt
+      ? `🔥 Meu Plano FIRE (The Utilify)
+• Número FIRE Alvo: ${formatCurrencyValue(calculations.fireNumber, currency)}
+• Taxa de Retirada Segura: ${swr.toFixed(1)}%
+• Tempo Estimado para FIRE: ${calculations.yearsToFire} ${strings.years}${calculations.targetDateFormatted ? ` (${calculations.targetDateFormatted})` : ""}
+• Lean FIRE (75%): ${formatCurrencyValue(calculations.leanFireNumber, currency)}
+• Fat FIRE (125%): ${formatCurrencyValue(calculations.fatFireNumber, currency)}
+Calcule o seu: ${fireUrl}`
+      : `🔥 My FIRE Plan (The Utilify)
+• Target FIRE Number: ${formatCurrencyValue(calculations.fireNumber, currency)}
+• Safe Withdrawal Rate: ${swr.toFixed(1)}%
+• Estimated Time to FIRE: ${calculations.yearsToFire} Years${calculations.targetDateFormatted ? ` (${calculations.targetDateFormatted})` : ""}
+• Lean FIRE (75%): ${formatCurrencyValue(calculations.leanFireNumber, currency)}
+• Fat FIRE (125%): ${formatCurrencyValue(calculations.fatFireNumber, currency)}
+Calculate yours: ${fireUrl}`;
 
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text);
     setCopied(true);
     triggerConfetti();
     toast.success(strings.copied);
@@ -207,6 +240,7 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
   ];
 
   const yearSuffix = isEs ? "año" : isPt ? "ano" : "yr";
+  const monthSuffix = isEs ? "mes" : isPt ? "mês" : "mo";
   const presets = currency === "INR" ? [
     { label: `Lean FIRE (₹6L/${yearSuffix})`, exp: 600000, pmt: 25000 },
     { label: `Standard FIRE (₹12L/${yearSuffix})`, exp: 1200000, pmt: 50000 },
@@ -217,7 +251,8 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
     { label: `Fat (${currencyInfo.symbol}120k/${yearSuffix})`, exp: 120000, pmt: 5000 },
   ];
 
-  const swrMultiplier = swr > 0 ? (100 / swr).toFixed(swr % 1 === 0 ? 0 : 1) : "25";
+  const mult = swr > 0 ? 100 / swr : 25;
+  const swrMultiplier = Number.isInteger(mult) ? String(mult) : mult.toFixed(1);
 
   return (
     <ToolLayout
@@ -344,8 +379,8 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                   className="py-1"
                 />
                 <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>{formatCurrencyValue(currency === "INR" ? 100000 : 12000, currency)}/yr</span>
-                  <span>{formatCurrencyValue(currency === "INR" ? 10000000 : 250000, currency)}/yr</span>
+                  <span>{formatCurrencyValue(currency === "INR" ? 100000 : 12000, currency)}/{yearSuffix}</span>
+                  <span>{formatCurrencyValue(currency === "INR" ? 10000000 : 250000, currency)}/{yearSuffix}</span>
                 </div>
               </div>
 
@@ -403,7 +438,7 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                   </div>
                 </div>
                 <Slider
-                  value={[Math.min(currency === "INR" ? 500000 : 20000, Math.max(currency === "INR" ? -500000 : -20000, monthlySavings))]}
+                  value={[Math.min(currency === "INR" ? 500000 : 20000, Math.max(currency === "INR" ? -100000 : -5000, monthlySavings))]}
                   onValueChange={(val) => {
                     const num = Array.isArray(val) ? val[0] : val;
                     setMonthlySavingsStr(formatNumberWithCurrency(String(num), currency));
@@ -414,8 +449,8 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                   className="py-1"
                 />
                 <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>{formatCurrencyValue(currency === "INR" ? -100000 : -5000, currency)}/mo</span>
-                  <span>{formatCurrencyValue(currency === "INR" ? 500000 : 20000, currency)}/mo</span>
+                  <span>{formatCurrencyValue(currency === "INR" ? -100000 : -5000, currency)}/{monthSuffix}</span>
+                  <span>{formatCurrencyValue(currency === "INR" ? 500000 : 20000, currency)}/{monthSuffix}</span>
                 </div>
               </div>
 
@@ -463,9 +498,9 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                   className="py-1"
                 />
                 <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>2.5% (Ultra-Safe)</span>
-                  <span>4.0% (Trinity Rule)</span>
-                  <span>5.0% (Aggressive)</span>
+                  <span>2.5% ({isEs ? "Ultra Seguro" : isPt ? "Ultraseguro" : "Ultra-Safe"})</span>
+                  <span>4.0% ({isEs ? "Regla Trinity" : isPt ? "Regra Trinity" : "Trinity Rule"})</span>
+                  <span>5.0% ({isEs ? "Agresivo" : isPt ? "Agressivo" : "Aggressive"})</span>
                 </div>
               </div>
             </Card>
@@ -513,7 +548,7 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                     {formatCurrencyValue(calculations.leanFireNumber, currency)}
                   </span>
                   <span className="text-[10px] text-muted-foreground block">
-                    {formatCurrencyValue(Math.round(annualExpenses * 0.75), currency)}/yr
+                    {formatCurrencyValue(Math.round(annualExpenses * 0.75), currency)}/{yearSuffix}
                   </span>
                 </div>
               </Card>
@@ -532,7 +567,7 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                     {formatCurrencyValue(calculations.fireNumber, currency)}
                   </span>
                   <span className="text-[10px] text-muted-foreground block">
-                    {formatCurrencyValue(annualExpenses, currency)}/yr
+                    {formatCurrencyValue(annualExpenses, currency)}/{yearSuffix}
                   </span>
                 </div>
               </Card>
@@ -551,7 +586,7 @@ Calculate yours: https://www.theutilify.com/fire-calculator`;
                     {formatCurrencyValue(calculations.fatFireNumber, currency)}
                   </span>
                   <span className="text-[10px] text-muted-foreground block">
-                    {formatCurrencyValue(Math.round(annualExpenses * 1.25), currency)}/yr
+                    {formatCurrencyValue(Math.round(annualExpenses * 1.25), currency)}/{yearSuffix}
                   </span>
                 </div>
               </Card>

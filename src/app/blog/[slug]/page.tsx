@@ -1,11 +1,12 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { blogPosts } from "@/lib/blog-data";
+import { parseBlogDateUtc } from "@/lib/blog-meta";
 import { notFound } from "next/navigation";
 import { Calendar, Clock, ArrowLeft, Users, ShieldCheck, ArrowRight, Sparkles, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
-import { Marked } from "marked";
+import { Marked, type Tokens } from "marked";
 import katex from "katex";
 import { ReadingProgressBar } from "@/components/ReadingProgressBar";
 import { TableOfContents } from "@/components/TableOfContents";
@@ -20,8 +21,7 @@ export async function generateMetadata({ params }: PageProps) {
   const post = blogPosts.find((p) => p.slug === slug);
   if (!post) return {};
 
-  const publishedDate = new Date(post.date).toISOString();
-  const ogImageUrl = `https://www.theutilify.com/api/og?title=${encodeURIComponent(post.title)}&category=${encodeURIComponent(post.category)}&badge=Utilify%20Guide`;
+  const publishedDate = parseBlogDateUtc(post.date).toISOString();
 
   return {
     title: `${post.title} - Utilify Blog`,
@@ -37,20 +37,11 @@ export async function generateMetadata({ params }: PageProps) {
       type: "article",
       publishedTime: publishedDate,
       authors: ["The Utilify Editorial Team"],
-      images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: post.title,
-        },
-      ],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
       description: post.excerpt,
-      images: [ogImageUrl],
     },
   };
 }
@@ -67,8 +58,9 @@ export default async function BlogPostPage({ params }: PageProps) {
   const headings: { id: string; text: string }[] = [];
   const blogMarked = new Marked({
     renderer: {
-      heading({ text, depth }: { text: string; depth: number }) {
-        const cleanText = text.replace(/<[^>]*>/g, "").trim();
+      heading({ tokens, depth }: Tokens.Heading) {
+        const renderedHtml = this.parser.parseInline(tokens);
+        const cleanText = renderedHtml.replace(/<[^>]*>/g, "").trim();
         const anchorId = cleanText
           .toLowerCase()
           .replace(/[^\w\s-]/g, "")
@@ -78,7 +70,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           headings.push({ id: anchorId, text: cleanText });
         }
 
-        return `<h${depth} id="${anchorId}" class="scroll-mt-24">${text}</h${depth}>`;
+        return `<h${depth} id="${anchorId}" class="scroll-mt-24">${renderedHtml}</h${depth}>`;
       },
     },
   });
@@ -96,8 +88,11 @@ export default async function BlogPostPage({ params }: PageProps) {
       {
         name: "blockMath",
         level: "block",
+        start(src: string) {
+          return src.indexOf("$$");
+        },
         tokenizer(src: string) {
-          const match = src.match(/^\$\$([\s\S]+?)\$\$(?:\n|$)/);
+          const match = src.match(/^\$\$([\s\S]+?)\$\$(?:\r?\n|$)/);
           if (match) {
             return {
               type: "blockMath",
@@ -112,6 +107,31 @@ export default async function BlogPostPage({ params }: PageProps) {
             return `<div class="katex-display my-6 overflow-x-auto text-center py-2">${katex.renderToString(cleanText, { displayMode: true, throwOnError: false })}</div>\n`;
           } catch {
             return `<div class="my-4 p-2 bg-muted rounded">${token.text}</div>`;
+          }
+        },
+      },
+      {
+        name: "inlineDoubleDollar",
+        level: "inline",
+        start(src: string) {
+          return src.indexOf("$$");
+        },
+        tokenizer(src: string) {
+          const match = src.match(/^\$\$([\s\S]+?)\$\$/);
+          if (match) {
+            return {
+              type: "inlineDoubleDollar",
+              raw: match[0],
+              text: match[1].trim(),
+            };
+          }
+        },
+        renderer(token: any) {
+          try {
+            const cleanText = sanitizeMath(token.text);
+            return `<span class="katex-display my-4 block overflow-x-auto text-center">${katex.renderToString(cleanText, { displayMode: true, throwOnError: false })}</span>`;
+          } catch {
+            return token.text;
           }
         },
       },
@@ -150,8 +170,11 @@ export default async function BlogPostPage({ params }: PageProps) {
           const match = src.match(/^\$([^\s\$](?:[^$\n]*?[^\s\$])?)\$(?!\d)/);
           if (match) {
             const text = match[1].trim();
-            // Prevent matching plain currencies like $500, $1,000, $50M, etc.
-            if (/^\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:million|billion|k|M|B|USD|per|\/))?$/i.test(text)) {
+            // Skip plain comma-grouped currency values or currency-unit phrases (while allowing numeric math like $703$)
+            if (
+              /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text) ||
+              /^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:million|billion|thousand|k|M|B|USD|EUR|GBP|INR|per\b|\/)/i.test(text)
+            ) {
               return;
             }
             return {
@@ -174,7 +197,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   });
 
   const htmlContent = await blogMarked.parse(post.content.trim());
-  const publishedDate = new Date(post.date).toISOString();
+  const publishedDate = parseBlogDateUtc(post.date).toISOString();
 
   // Find related articles (same category or related topics)
   const relatedPosts = blogPosts

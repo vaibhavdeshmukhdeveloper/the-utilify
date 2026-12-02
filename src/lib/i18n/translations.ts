@@ -277,13 +277,13 @@ export const toolTranslations: Record<Language, Record<string, ToolTranslation>>
       name: "Generador de Paleta de Colores",
       title: "Generador de Paletas de Colores Online - Armonías y Contraste WCAG | Utilify",
       description: "Genera paletas de colores armónicas o extráelas desde tus imágenes. Verifica el contraste accesible según las normas WCAG.",
-      summaryDefinition: "El Generador de Paleta de Colores crea esquemas cromáticos armónicos, extrae colores dominantes desde imágenes subidas, verifica relaciones de contraste WCAG AA/AAA y exporta tokens a CSS, JSON, Tailwind y PNG.",
+      summaryDefinition: "El Generador de Paleta de Colores crea esquemas cromáticos armónicos, extrae colores dominantes desde imágenes subidas, verifica relaciones de contraste WCAG AA/AAA y exporta tokens a CSS, JSON y JS/Tailwind.",
       category: "Imágenes",
-      features: ["Extracción desde imágenes", "Esquemas complementarios y análogos", "Verificación de contraste WCAG", "Exportación a CSS, Tailwind y PNG"],
+      features: ["Extracción desde imágenes", "Esquemas complementarios y análogos", "Verificación de contraste WCAG", "Exportación a CSS, JSON y Tailwind"],
       howToUse: [
         { step: "Generar o subir", description: "Presiona la barra espaciadora para generar o extrae colores desde una imagen." },
         { step: "Revisar contraste", description: "Comprueba las etiquetas de accesibilidad AA y AAA." },
-        { step: "Copiar códigos", description: "Exporta en valores HEX, RGB, variables CSS o imagen PNG." },
+        { step: "Copiar códigos", description: "Exporta en valores HEX, RGB, HSL, variables CSS o JSON." },
       ],
       faqs: [
         { question: "¿Qué son los contrastes WCAG?", answer: "Son pautas internacionales que garantizan que el texto sea legible para todas las personas." },
@@ -621,13 +621,13 @@ export const toolTranslations: Record<Language, Record<string, ToolTranslation>>
       name: "Gerador de Paleta de Cores",
       title: "Gerador de Paletas de Cores Online - Harmonias e Contraste WCAG | Utilify",
       description: "Gere paletas de cores harmônicas ou extraia cores de fotos. Teste o contraste de acessibilidade de acordo com as normas WCAG.",
-      summaryDefinition: "O Gerador de Paleta de Cores cria esquemas harmônicos, extrai paletas de imagens enviadas, valida taxas de contraste de acessibilidade WCAG AA/AAA e exporta códigos para CSS, JSON, Tailwind e PNG.",
+      summaryDefinition: "O Gerador de Paleta de Cores cria esquemas harmônicos, extrai paletas de imagens enviadas, valida taxas de contraste de acessibilidade WCAG AA/AAA e exporta códigos para CSS, JSON e JS/Tailwind.",
       category: "Imagens",
-      features: ["Extração de fotos", "Esquemas complementares e análogos", "Verificação de contraste WCAG", "Exportação para CSS, Tailwind e PNG"],
+      features: ["Extração de fotos", "Esquemas complementares e análogos", "Verificação de contraste WCAG", "Exportação para CSS, JSON e Tailwind"],
       howToUse: [
         { step: "Gerar ou enviar", description: "Pressione espaço para gerar ou envie uma foto para extrair as cores." },
         { step: "Verificar contraste", description: "Confira as notas de acessibilidade AA e AAA." },
-        { step: "Copiar códigos", description: "Exporte em valores HEX, RGB, classes CSS ou imagem PNG." },
+        { step: "Copiar códigos", description: "Exporte em valores HEX, RGB, HSL, variáveis CSS ou JSON." },
       ],
       faqs: [
         { question: "O que é contraste WCAG?", answer: "São diretrizes que garantem que textos fiquem legíveis para pessoas com baixa visão." },

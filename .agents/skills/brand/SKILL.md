@@ -51,10 +51,10 @@ node .agents/skills/brand/scripts/sync-brand-to-tokens.cjs
 node .agents/skills/brand/scripts/inject-brand-context.cjs --json
 ```
 
-**Files synced:**
-- Brand Guidelines (`docs/brand-guidelines.md`) → Source of truth
-- `assets/design-tokens.json` → Token definitions
-- `src/app/globals.css` / `assets/design-tokens.css` → CSS variables
+**Files synced (when `sync-brand-to-tokens.cjs` is run):**
+- Brand Guidelines (`docs/brand-guidelines.md`) → Source of truth (present in repo)
+- `src/app/globals.css` → Active Tailwind CSS v4 tokens (present in repo)
+- `assets/design-tokens.json` & `assets/design-tokens.css` → Generated outputs created by `sync-brand-to-tokens.cjs` (not tracked in repo by default)
 
 
 ## Subcommands

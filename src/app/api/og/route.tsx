@@ -7,10 +7,10 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    const title = searchParams.get("title") || "The Utilify - Free Online Productivity Tools";
-    const description = searchParams.get("description") || "Professional-grade, privacy-first free online utilities. Fast, client-side, zero file retention.";
-    const category = searchParams.get("category") || "Utility Suite";
-    const badge = searchParams.get("badge") || "100% Free • Privacy First";
+    const title = (searchParams.get("title") || "The Utilify - Free Online Productivity Tools").slice(0, 120);
+    const description = (searchParams.get("description") || "Professional-grade, privacy-first free online utilities. Fast, client-side, zero file retention.").slice(0, 220);
+    const category = (searchParams.get("category") || "Utility Suite").slice(0, 40);
+    const badge = (searchParams.get("badge") || "100% Free • Privacy First").slice(0, 40);
 
     return new ImageResponse(
       (

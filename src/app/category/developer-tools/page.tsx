@@ -73,7 +73,7 @@ const devTools: CategoryToolItem[] = [
     badge: "Code",
     features: [
       "Side-by-side split & inline views",
-      "Character-level difference highlighting",
+      "Line-by-line LCS difference highlighting",
       "Line count change metrics",
     ],
   },

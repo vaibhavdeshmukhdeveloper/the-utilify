@@ -60,12 +60,12 @@ export default function BusinessDaysCalculatorPage() {
       answer: "Sprint planning, enterprise service level agreements (SLAs), shipping estimates, and statutory legal filing deadlines measure operational time. Relying on calendar days overestimates team capacity by ~28% because weekends are non-operational."
     },
     {
-      question: "Can I calculate a deadline by adding business days?",
-      answer: "Yes! Switch to the 'Add / Subtract Days' tab, enter your baseline start date, and input the required working days duration to project the exact future deadline date."
+      question: "Can I calculate a future or past date by adding calendar days?",
+      answer: "Yes! Switch to the 'Add / Subtract Days' tab, enter your baseline start date, and input the years, months, or calendar days to project the target date, then verify its business-day span in the 'Difference Between Dates' tab."
     },
     {
       question: "Can I share my calculated project schedule with teammates?",
-      answer: "Yes. Click 'Share Date Interval' to generate a persistent permalink containing your exact milestone dates ready to paste into Jira, Slack, or email."
+      answer: "Yes. Click the 'Share' button on the results panel to generate a persistent permalink containing your exact milestone dates ready to paste into Jira, Slack, or email."
     }
   ];
 

@@ -8,7 +8,7 @@ export interface ToolRatingInfo {
 export async function fetchLiveRating(slug: string): Promise<ToolRatingInfo> {
   const normalizedSlug = slug.replace(/^\//, "").split("?")[0];
   try {
-    const res = await fetch(`/api/ratings?tool=${normalizedSlug}`, {
+    const res = await fetch(`/api/ratings?tool=${encodeURIComponent(normalizedSlug)}`, {
       method: "GET",
       cache: "no-store",
     });

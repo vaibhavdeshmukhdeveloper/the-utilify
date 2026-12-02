@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
+import { getLanguageFromPathname, getToolTranslation } from "@/lib/i18n/translations";
 import { 
   Search, 
   Sparkles, 
@@ -249,8 +250,24 @@ export function CommandPalette() {
   const [activeIndex, setActiveIndex] = useState(0);
   
   const router = useRouter();
+  const pathname = usePathname();
+  const currentLang = getLanguageFromPathname(pathname);
   const inputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+
+  const localizedTools = toolsList.map((tool) => {
+    if (currentLang === "en") return tool;
+    const slug = tool.href.replace(/^\//, "");
+    const tr = getToolTranslation(slug, currentLang);
+    if (!tr) return tool;
+    return {
+      ...tool,
+      title: tr.name,
+      description: tr.description,
+      category: tr.category,
+      href: `/${currentLang}/${slug}`,
+    };
+  });
 
   // Keyboard shortcut listener to open command palette (strictly Ctrl+K or Cmd+K)
   useEffect(() => {
@@ -282,8 +299,8 @@ export function CommandPalette() {
         if (stored) {
           const parsed = JSON.parse(stored) as string[];
           const matched = parsed
-            .map((href) => toolsList.find((t) => t.href === href))
-            .filter((t): t is typeof toolsList[0] => !!t);
+            .map((href) => localizedTools.find((t) => t.href === href || t.href.endsWith(href)))
+            .filter((t): t is typeof localizedTools[0] => !!t);
           setRecentTools(matched);
         }
       } catch (err) {
@@ -318,8 +335,8 @@ export function CommandPalette() {
 
   // Handle results filtering
   const filtered = query.trim() === "" 
-    ? recentTools.length > 0 ? recentTools : toolsList.slice(0, 5) 
-    : toolsList.filter((tool) => {
+    ? recentTools.length > 0 ? recentTools : localizedTools.slice(0, 5) 
+    : localizedTools.filter((tool) => {
         const text = (tool.title + " " + tool.description + " " + tool.category).toLowerCase();
         return text.includes(query.toLowerCase());
       });
@@ -372,7 +389,13 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             className="flex-grow bg-transparent border-none outline-none font-bold text-foreground placeholder:text-muted-foreground placeholder:font-semibold text-lg"
-            placeholder="Type to search utility tools..."
+            placeholder={
+              currentLang === "es"
+                ? "Escribe para buscar herramientas..."
+                : currentLang === "pt"
+                ? "Digite para buscar ferramentas..."
+                : "Type to search utility tools..."
+            }
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -397,13 +420,15 @@ export function CommandPalette() {
         <div className="flex-grow overflow-y-auto p-4 space-y-2">
           {query.trim() === "" && recentTools.length > 0 && (
             <div className="px-3 pt-2 pb-1 text-xs font-black uppercase tracking-widest text-primary flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5" /> Recently Used
+              <History className="h-3.5 w-3.5" />{" "}
+              {currentLang === "es" ? "Usadas Recientemente" : currentLang === "pt" ? "Usadas Recentemente" : "Recently Used"}
             </div>
           )}
 
           {query.trim() === "" && recentTools.length === 0 && (
             <div className="px-3 pt-2 pb-1 text-xs font-black uppercase tracking-widest text-primary flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" /> Popular Tools
+              <Sparkles className="h-3.5 w-3.5" />{" "}
+              {currentLang === "es" ? "Herramientas Populares" : currentLang === "pt" ? "Ferramentas Populares" : "Popular Tools"}
             </div>
           )}
 
@@ -449,7 +474,11 @@ export function CommandPalette() {
             })
           ) : (
             <div className="text-center py-12 text-muted-foreground text-sm font-semibold">
-              No tools matched your search query.
+              {currentLang === "es"
+                ? "No se encontraron herramientas para tu búsqueda."
+                : currentLang === "pt"
+                ? "Nenhuma ferramenta encontrada para sua busca."
+                : "No tools matched your search query."}
             </div>
           )}
         </div>

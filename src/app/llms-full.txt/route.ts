@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata } from "@/lib/blog-meta";
 
 export const dynamic = "force-static";
 
 export async function GET() {
-  const blogList = blogPosts.map((post) => `### [${post.title}](https://www.theutilify.com/blog/${post.slug})
+  const blogList = blogMetadata.map((post) => `### [${post.title}](https://www.theutilify.com/blog/${post.slug})
 - **Category:** ${post.category}
 - **Reading Time:** ${post.readTime}
 - **Excerpt:** ${post.excerpt}
@@ -81,14 +81,14 @@ export async function GET() {
   - Obese Class III: $\\ge 40.0$
 
 #### Date & Age Calculators
-- **Date Calculator:** https://www.theutilify.com/date-calculator (Calculates exact interval between dates, business day counts excluding weekends, and date addition/subtraction).
-- **Business Days Calculator:** https://www.theutilify.com/business-days-calculator (Calculates elapsed working days, excludes weekends, and models project SLAs and net payment terms).
-- **Age Calculator:** https://www.theutilify.com/age-calculator (Calculates chronological age in years, months, days, hours, minutes, seconds, next birthday countdown, and Western zodiac sign).
+- **Date Calculator:** https://www.theutilify.com/date-calculator (Calculates exact interval between dates, business day counts excluding weekends, and calendar date addition/subtraction).
+- **Business Days Calculator:** https://www.theutilify.com/business-days-calculator (Embed: https://www.theutilify.com/embed/business-days-calculator) - Calculates elapsed working days, excludes weekends, and models project SLAs and net payment terms.
+- **Age Calculator:** https://www.theutilify.com/age-calculator (Calculates chronological age in years, months, days, hours, minutes, seconds, and live next birthday countdown).
 
 #### Multi-Category Unit Converter
 - **URL:** https://www.theutilify.com/unit-converter
 - **Embed URL:** https://www.theutilify.com/embed/unit-converter
-- **Supported Dimensions:** Length, Weight, Temperature, Area, Volume, Speed, Time, Digital Storage, Energy. High-precision floating point conversion.
+- **Supported Dimensions:** Length, Weight, Temperature, Area, and Volume with high-precision small-quantity formatting.
 
 ---
 
@@ -96,7 +96,6 @@ export async function GET() {
 
 #### AI Background Remover
 - **URL:** https://www.theutilify.com/background-remover
-- **Embed URL:** https://www.theutilify.com/embed/background-remover
 - **Capabilities:** Deep neural network segmentation (ONNX runtime with IS-Net and U2Net models). Free high-resolution downloads without subscription credits, watermarks, or daily quotas. Interactive Before/After slider and manual brush touchup tool.
 
 #### Client-Side Image Compressor
@@ -116,7 +115,7 @@ export async function GET() {
 #### Color Palette Generator
 - **URL:** https://www.theutilify.com/color-palette
 - **Embed URL:** https://www.theutilify.com/embed/color-palette
-- **Capabilities:** Extracts dominant and accent color swatches from uploaded images. Generates harmonic color sets (Monochromatic, Complementary, Triadic, Analogous) exportable to HEX, RGB, HSL, CSS variables, and Tailwind classes.
+- **Capabilities:** Extracts dominant and accent color swatches from uploaded images. Generates harmonic color sets (Monochromatic, Complementary, Triadic, Analogous) exportable to HEX, RGB, HSL, CSS variables, and JSON.
 
 ---
 
@@ -124,7 +123,7 @@ export async function GET() {
 
 #### PDF to Image Converter
 - **URL:** https://www.theutilify.com/pdf-to-image
-- **Capabilities:** Renders multi-page PDF files into 150 DPI high-resolution PNG images streamed as a unified ZIP archive.
+- **Capabilities:** Renders multi-page PDF files into 150 DPI high-resolution PNG or JPG images streamed as a unified ZIP archive.
 
 #### PDF to JPG Converter
 - **URL:** https://www.theutilify.com/pdf-to-jpg
@@ -148,7 +147,7 @@ export async function GET() {
 
 - **JSON Formatter & Validator:** https://www.theutilify.com/json-formatter (Live tree view, raw formatting, minification, key sorting, 2/4 space indentation).
 - **Password Generator:** https://www.theutilify.com/password-generator (Cryptographically secure RNG via crypto.getRandomValues, entropy calculation).
-- **QR Code Generator:** https://www.theutilify.com/qr-generator (URL, Text, WiFi, vCard, Email QR codes with SVG/PNG download).
+- **QR Code Generator:** https://www.theutilify.com/qr-generator (URL, Text, WiFi, Email, SMS QR codes with SVG/PNG download).
 - **Word Counter & Text Analyzer:** https://www.theutilify.com/word-counter (Words, characters, reading time, speaking time, keyword density).
 - **Case & Text Converter:** https://www.theutilify.com/text-converter (camelCase, snake_case, kebab-case, PascalCase, Title Case, UPPERCASE, lowercase).
 - **PX to REM Converter:** https://www.theutilify.com/px-to-rem (Embed: https://www.theutilify.com/embed/px-to-rem) - Bidirectional PX ↔ REM/EM/PT converter, CSS clamp() fluid typography generator, and Tailwind v4 spacing cheat sheet.

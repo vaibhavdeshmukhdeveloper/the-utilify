@@ -28,7 +28,7 @@ const tableRows: ComparisonRow[] = [
   { feature: "Built-in Canvas Brush Editor", utilify: true, competitor: "Basic eraser only" },
   { feature: "Privacy & Data Storage", utilify: "RAM-only transient processing", competitor: "Uploaded to third-party cloud" },
   { feature: "Hair & Contour Accuracy", utilify: "Deep Learning ISNet / U2Net ONNX", competitor: "Proprietary AI" },
-  { feature: "Batch Processing", utilify: "Unlimited Free", competitor: "Requires high-tier API plan" },
+  { feature: "Usage Quotas & Watermarks", utilify: "Unlimited Free Exports", competitor: "Restricted credits & paid tiers" },
 ];
 
 const faqs: ComparisonFaq[] = [

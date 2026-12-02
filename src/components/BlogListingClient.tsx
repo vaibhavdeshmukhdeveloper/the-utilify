@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { BlogPost } from "@/lib/blog-data";
+import { BlogMeta } from "@/lib/blog-meta";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 import { ArrowRight, Calendar, Clock, Search, X, ChevronLeft, ChevronRight, BookOpen } from "lucide-react";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 interface BlogListingClientProps {
-  posts: BlogPost[];
+  posts: BlogMeta[];
 }
 
 const ITEMS_PER_PAGE = 12;

@@ -5,7 +5,10 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions - Utilify",
-  description: "Got questions about Utilify? Read our answers regarding file storage limits, security protocols, AdSense, and browser processing capabilities.",
+  description: "Got questions about Utilify? Read our answers regarding file storage limits, security protocols, and browser processing capabilities.",
+  alternates: {
+    canonical: "/faq",
+  },
 };
 
 const faqs = [
@@ -23,7 +26,7 @@ const faqs = [
   },
   {
     q: "Do I need to sign up for an account?",
-    a: "No! There is no account registration or login required. You get immediate, unhindered access to all of our 20 utilities with a single click."
+    a: "No! There is no account registration or login required. You get immediate, unhindered access to all 30 utilities with a single click."
   },
   {
     q: "Can I use these tools on my mobile phone?",

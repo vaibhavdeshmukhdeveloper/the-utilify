@@ -18,10 +18,10 @@ export function getDynamicBlogDate(
   index: number,
   totalNewBlogs: number = 6,
   baselineDateStr = "November 05, 2026",
-  endDate?: Date
+  endDate: Date = new Date("2026-11-30T12:00:00.000Z")
 ): string {
   const start = new Date(baselineDateStr).getTime();
-  const end = endDate ? endDate.getTime() : new Date().getTime();
+  const end = endDate.getTime();
   const minTime = Math.min(start, end);
   const maxTime = Math.max(start, end);
   const timeSpan = maxTime - minTime;
@@ -32,9 +32,9 @@ export function getDynamicBlogDate(
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
   ];
-  const month = monthNames[target.getMonth()];
-  const day = String(target.getDate()).padStart(2, "0");
-  const year = target.getFullYear();
+  const month = monthNames[target.getUTCMonth()];
+  const day = String(target.getUTCDate()).padStart(2, "0");
+  const year = target.getUTCFullYear();
   return `${month} ${day}, ${year}`;
 }
 
@@ -43,7 +43,7 @@ export const blogPosts: BlogPost[] = [
     slug: "pdf-to-jpg-dpi-color-space-conversion-archival-guide",
     title: "PDF to JPG Color Spaces & DPI Scaling: Converting CMYK Print Documents to Crisp sRGB Web Images",
     excerpt: "Master the imaging engineering behind PDF-to-JPG conversion. Learn how CMYK-to-sRGB color mapping, DPI pixel-dimension matrices, and chroma subsampling preserve visual fidelity across web and print.",
-    date: getDynamicBlogDate(0, 6),
+    date: "November 26, 2026",
     author: "The Utilify Editorial Team",
     readTime: "9 min read",
     category: "PDF",
@@ -138,7 +138,7 @@ Before converting a 100-page board packet or contract PDF to JPG images, conside
     slug: "transparent-signature-png-alpha-matting-electronic-signing-guide",
     title: "Transparent Signature PNGs & Alpha Matting: Digitizing Wet-Ink Signatures Without Halo Artifacts",
     excerpt: "Learn how luminance thresholding and neural alpha matting isolate handwritten ink strokes from paper backgrounds. Create crisp 32-bit transparent PNG signatures for PDF contracts and official forms.",
-    date: getDynamicBlogDate(1, 6),
+    date: "November 23, 2026",
     author: "The Utilify Editorial Team",
     readTime: "8 min read",
     category: "Design",
@@ -229,7 +229,7 @@ Follow this four-step workflow to produce an archival-grade transparent signatur
     slug: "product-photography-pure-white-background-luminance-conversion-guide",
     title: "Pure White Background Product Photography: Histogram Luminance, Edge Feathering & Marketplace Conversion Math",
     excerpt: "Achieve #FFFFFF studio compliance for Amazon, Shopify, and eBay listings. Explore sRGB luminance histograms, neural edge matting, frame-fill ratios, and WebP compression for fast product pages.",
-    date: getDynamicBlogDate(2, 6),
+    date: "November 19, 2026",
     author: "The Utilify Editorial Team",
     readTime: "9 min read",
     category: "Design",
@@ -320,7 +320,7 @@ Standardize your catalog launch pipeline across four repeatable steps:
     slug: "coast-fire-lean-fat-fire-fisher-real-return-inflation-guide",
     title: "Lean, Standard, Fat & Coast FIRE Mathematics: Modeling Real Returns with the Fisher Equation and Inflation Stress Tests",
     excerpt: "Go beyond naive retirement multipliers. Derive Lean, Standard, Fat, and Coast FIRE targets using the Fisher real-return equation, inflation stress tests, and multi-currency savings rate curves.",
-    date: getDynamicBlogDate(3, 6),
+    date: "November 16, 2026",
     author: "The Utilify Editorial Team",
     readTime: "10 min read",
     category: "Finance",
@@ -413,7 +413,7 @@ Before locking in a target resignation date, stress-test three variables inside 
     slug: "px-to-rem-wcag-browser-zoom-fluid-clamp-design-tokens-guide",
     title: "PX to REM & WCAG 2.2 Accessibility: Preventing Browser Zoom Lockouts with Fluid CSS clamp() and Design Tokens",
     excerpt: "Understand why fixed pixel typography violates WCAG 2.2 text-resize accessibility. Derive fluid CSS clamp() slope formulas, prevent zoom lockouts, and map REM scales to Tailwind CSS v4 tokens.",
-    date: getDynamicBlogDate(4, 6),
+    date: "November 12, 2026",
     author: "The Utilify Editorial Team",
     readTime: "9 min read",
     category: "Development",
@@ -502,7 +502,7 @@ Integrate clean responsive scaling across your codebase with four practices:
     slug: "bmi-new-bmi-trefethen-exponent-who-asian-thresholds-guide",
     title: "BMI Mathematics & Height Scaling: Standard Quetelet Formula vs. New BMI Exponent and WHO Ethnic Cutoffs",
     excerpt: "Analyze the allometric geometry behind Body Mass Index. Compare Quetelet's squared-height formula against Trefethen's New BMI 2.5 exponent, imperial-metric conversion constants, and WHO regional cutoffs.",
-    date: getDynamicBlogDate(5, 6),
+    date: "November 09, 2026",
     author: "The Utilify Editorial Team",
     readTime: "8 min read",
     category: "Health",

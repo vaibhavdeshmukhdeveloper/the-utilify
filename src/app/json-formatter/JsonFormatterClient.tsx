@@ -53,10 +53,10 @@ function JsonTreeNode({
     setIsCollapsed(initialCollapse);
   }, [initialCollapse]);
 
-  const indentStyle = { paddingLeft: `${depth * 16}px` };
+  const indentStyle = { paddingLeft: depth > 0 ? "16px" : "0px" };
 
   const renderLabel = () => {
-    if (!label) return null;
+    if (label === undefined) return null;
     return (
       <span className="text-indigo-600 dark:text-indigo-400 font-semibold mr-1 select-none">
         "{label}":
@@ -121,7 +121,7 @@ function JsonTreeNode({
                 initialCollapse={initialCollapse}
               />
             ))}
-            <div style={{ paddingLeft: `${depth * 16}px` }} className="text-zinc-500 font-mono select-none">
+            <div className="text-zinc-500 font-mono select-none">
               ]
               {renderComma()}
             </div>
@@ -175,7 +175,7 @@ function JsonTreeNode({
                 initialCollapse={initialCollapse}
               />
             ))}
-            <div style={{ paddingLeft: `${depth * 16}px` }} className="text-zinc-500 font-mono select-none">
+            <div className="text-zinc-500 font-mono select-none">
               {"}"}
               {renderComma()}
             </div>
@@ -284,7 +284,7 @@ export default function JsonFormatterClient({
   const [indentSize, setIndentSize] = useState<number | "tab">(2);
 
   const [fontSize, setFontSize] = useState(14);
-  const [parsedJson, setParsedJson] = useState<any>(null);
+  const [parsedJson, setParsedJson] = useState<any>(undefined);
   const [globalCollapse, setGlobalCollapse] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -358,7 +358,7 @@ export default function JsonFormatterClient({
     if (!input.trim()) {
       setValidationError(null);
       setOutput("");
-      setParsedJson(null);
+      setParsedJson(undefined);
       return;
     }
 
@@ -375,13 +375,17 @@ export default function JsonFormatterClient({
           setOutput(JSON.stringify(parsed, null, indentSize === "tab" ? "\t" : indentSize));
         }
       } catch (err: any) {
-        // Parse error locations
+        // Parse error locations across V8 (position N) and Firefox (at line L column C)
         const message = err.message || "Invalid JSON syntax";
         let line: number | undefined;
         let column: number | undefined;
-        
+
+        const ffMatch = message.match(/at line (\d+) column (\d+)/i);
         const posMatch = message.match(/at position (\d+)/i);
-        if (posMatch) {
+        if (ffMatch) {
+          line = parseInt(ffMatch[1], 10);
+          column = parseInt(ffMatch[2], 10);
+        } else if (posMatch) {
           const position = parseInt(posMatch[1], 10);
           const linesUpToPos = input.slice(0, position).split("\n");
           line = linesUpToPos.length;
@@ -455,9 +459,15 @@ export default function JsonFormatterClient({
     toast.success("Downloaded JSON file!");
   };
 
+  const hasValidJson = parsedJson !== undefined;
+
   const handleSortKeys = () => {
-    if (!parsedJson) {
+    if (!hasValidJson || validationError) {
       toast.error("Please enter valid JSON before sorting keys");
+      return;
+    }
+    if (parsedJson === null || typeof parsedJson !== "object") {
+      toast.info("Enter a JSON object or array to sort keys");
       return;
     }
     try {
@@ -475,7 +485,7 @@ export default function JsonFormatterClient({
   const clearAll = () => {
     setInput("");
     setOutput("");
-    setParsedJson(null);
+    setParsedJson(undefined);
     setValidationError(null);
     toast.success("Editor cleared");
   };
@@ -513,7 +523,7 @@ export default function JsonFormatterClient({
   const outputLines = output.split("\n");
   const outputLineCount = Math.max(1, outputLines.length);
 
-  const stats = parsedJson ? getJsonStats(parsedJson) : { keys: 0, items: 0 };
+  const stats = hasValidJson ? getJsonStats(parsedJson) : { keys: 0, items: 0 };
 
   const howToUse = [
     { step: "Paste/Load JSON", description: "Paste your raw text, click 'Load Sample' to test, or upload a .json file." },
@@ -656,7 +666,7 @@ export default function JsonFormatterClient({
                   variant="ghost" 
                   size="sm" 
                   onClick={handleSortKeys} 
-                  disabled={!parsedJson}
+                  disabled={!hasValidJson || Boolean(validationError)}
                   className="h-8 text-xs gap-1 hover:bg-zinc-200 dark:hover:bg-zinc-800"
                   title="Sort object keys alphabetically"
                 >
@@ -772,7 +782,7 @@ export default function JsonFormatterClient({
                 <button
                   onClick={() => {
                     setActiveTab("minified");
-                    if (parsedJson) {
+                    if (hasValidJson) {
                       setOutput(JSON.stringify(parsedJson));
                     }
                   }}
@@ -789,7 +799,7 @@ export default function JsonFormatterClient({
               {/* Toolbar Right Side */}
               <div className="flex items-center gap-1">
                 {/* Global Tree Viewer controls */}
-                {activeTab === "tree" && parsedJson && (
+                {activeTab === "tree" && hasValidJson && (
                   <div className="flex border border-zinc-200 dark:border-zinc-800 rounded-md bg-background overflow-hidden mr-1 select-none">
                     <button 
                       onClick={() => setGlobalCollapse(true)} 
@@ -855,7 +865,7 @@ export default function JsonFormatterClient({
               {activeTab === "tree" ? (
                 // Tree viewer
                 <div className="flex-grow p-4 overflow-auto text-left bg-zinc-50/50 dark:bg-zinc-950/50">
-                  {parsedJson ? (
+                  {hasValidJson ? (
                     <JsonTreeNode value={parsedJson} initialCollapse={globalCollapse} />
                   ) : (
                     <div className="h-full flex items-center justify-center text-sm text-zinc-400 select-none">
@@ -920,7 +930,7 @@ export default function JsonFormatterClient({
             <div className="px-4 py-2 border-t bg-zinc-100/40 dark:bg-zinc-900/40 flex items-center justify-between text-[11px] text-zinc-500 font-mono select-none">
               <span>Lines: {output ? outputLineCount : 0}</span>
               <div className="flex items-center gap-4">
-                {parsedJson && (
+                {hasValidJson && (
                   <>
                     <span>Keys: {stats.keys}</span>
                     <span>Items: {stats.items}</span>

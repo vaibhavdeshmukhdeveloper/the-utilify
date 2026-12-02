@@ -310,7 +310,7 @@ const allTools: {
   },
   {
     title: "Business Days Calculator",
-    description: "Calculate exact working days between two dates excluding weekends and holidays.",
+    description: "Calculate exact working days between two dates excluding weekends.",
     href: "/business-days-calculator",
     icon: Calendar,
     category: "Utility",

@@ -1,5 +1,5 @@
 import { MetadataRoute } from "next";
-import { blogPosts } from "@/lib/blog-data";
+import { blogMetadata, parseBlogDateUtc } from "@/lib/blog-meta";
 import { SUPPORTED_LANGUAGES, toolTranslations } from "@/lib/i18n/translations";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -122,9 +122,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
-  const blogEntries: MetadataRoute.Sitemap = blogPosts.map((post) => ({
+  const blogEntries: MetadataRoute.Sitemap = blogMetadata.map((post) => ({
     url: `${baseUrl}/blog/${post.slug}`,
-    lastModified: new Date(post.date),
+    lastModified: parseBlogDateUtc(post.date),
     changeFrequency: "monthly",
     priority: 0.75,
   }));

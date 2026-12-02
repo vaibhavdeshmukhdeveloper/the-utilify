@@ -1,4 +1,4 @@
-import { blogPosts } from "./blog-data";
+import { blogMetadata } from "./blog-meta";
 
 export const INDEXNOW_KEY = "8e4f1a293c7d4b6e8a0f2c4e6a8d0b2f";
 export const INDEXNOW_HOST = "www.theutilify.com";
@@ -27,10 +27,32 @@ export async function submitUrlsToIndexNow(urls: string[]): Promise<IndexNowResp
     };
   }
 
-  // Ensure full canonical URLs
-  const formattedUrls = urls.map((u) =>
-    u.startsWith("http") ? u : `https://${INDEXNOW_HOST}${u.startsWith("/") ? u : `/${u}`}`
-  );
+  // Filter and canonicalize to URLs belonging strictly to www.theutilify.com
+  const formattedUrls: string[] = [];
+  for (const raw of urls) {
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    try {
+      const candidate = raw.startsWith("http")
+        ? new URL(raw)
+        : new URL(raw.startsWith("/") ? raw : `/${raw}`, `https://${INDEXNOW_HOST}`);
+      if (candidate.hostname === INDEXNOW_HOST && (candidate.protocol === "https:" || candidate.protocol === "http:")) {
+        candidate.protocol = "https:";
+        formattedUrls.push(candidate.toString());
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+
+  if (formattedUrls.length === 0) {
+    return {
+      success: false,
+      status: 400,
+      message: `No valid URLs for host ${INDEXNOW_HOST}`,
+      submittedCount: 0,
+      urls: [],
+    };
+  }
 
   const payload = {
     host: INDEXNOW_HOST,
@@ -46,6 +68,7 @@ export async function submitUrlsToIndexNow(urls: string[]): Promise<IndexNowResp
         "Content-Type": "application/json; charset=utf-8",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
     });
 
     // 200 = OK, 202 = Accepted
@@ -181,7 +204,7 @@ export async function submitAllPlatformUrls(): Promise<IndexNowResponse> {
     "/llms-full.txt",
   ];
 
-  const blogUrls = blogPosts.map((p) => `/blog/${p.slug}`);
+  const blogUrls = blogMetadata.map((p) => `/blog/${p.slug}`);
 
   const allUrls = [
     ...marketingPages,

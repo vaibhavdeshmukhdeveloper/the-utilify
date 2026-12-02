@@ -6,6 +6,9 @@ import { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy Policy - Utilify",
   description: "Read our privacy policy. We commit to a privacy-first approach: zero tracking, no persistent storage, and automatic file cleanup.",
+  alternates: {
+    canonical: "/privacy",
+  },
 };
 
 export default function PrivacyPage() {
